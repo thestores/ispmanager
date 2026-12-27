@@ -12,6 +12,7 @@ declare(strict_types=1);
 use SslPlugin\Ispmanager\Plugin;
 use SslPlugin\Ispmanager\Scheduler;
 
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) {
     fwrite(STDERR, "Run as root from the command line.\n");
     exit(1);

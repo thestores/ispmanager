@@ -13,6 +13,7 @@ use SslPlugin\Ispmanager\PanelApi;
 use SslPlugin\Ispmanager\Plugin;
 
 $xml = (string)stream_get_contents(STDIN);
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) {
     echo $xml;
     exit(0);

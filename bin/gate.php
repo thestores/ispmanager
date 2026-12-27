@@ -24,6 +24,7 @@ use SslPlugin\Web\FormGuard;
 
 const MAX_POST = 262144;
 
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) {
     exit(1);
 }

@@ -135,6 +135,22 @@ check('the panel session is read from the cookies', Gate::panelSession('a=1; isp
 check('a one-time key is never on a command line', !str_contains(implode(' ', $command), 'one-time-secret') && in_array('key=$AIS_VALUE_0', $command, true) && $env['AIS_VALUE_0'] === 'one-time-secret');
 check('control characters are never handed to the panel', \SslPlugin\Ispmanager\Mgr::command('x', ['a' => "b\nc"], 20, []) === null && \SslPlugin\Ispmanager\Mgr::command('x', [], 20, ['a' => "b\0"]) === null);
 check('a panel without a licence: an empty OK is not a success', !PanelApi::done('sslcert.setcrt', ['doc' => []]) && !PanelApi::done('sslcert.setcrt', []) && !PanelApi::done('sslcert.setcrt', ['doc' => ['$func' => 'nolicense.license']]) && PanelApi::done('sslcert.setcrt', ['doc' => ['$func' => 'sslcert.setcrt']]));
+$me = \SslPlugin\Ispmanager\Posix::getpwuid(posix_geteuid());
+check('stand-ins for the posix extension', \SslPlugin\Ispmanager\Posix::geteuid() === posix_geteuid() && $me === posix_getpwuid(posix_geteuid())
+    && \SslPlugin\Ispmanager\Posix::getpwnam('nobody') === posix_getpwnam('nobody')
+    && \SslPlugin\Ispmanager\Posix::getpwnam('0') === false && \SslPlugin\Ispmanager\Posix::getpwnam('no-such-user') === false && \SslPlugin\Ispmanager\Posix::getpwnam("root\nx") === false
+    && \SslPlugin\Ispmanager\Posix::getpwuid(987654321) === false);
+$sleeper = proc_open(['/usr/bin/setsid', '/usr/bin/sleep', '30'], [], $none);
+usleep(200000);
+$pid = proc_get_status($sleeper)['pid'];
+check('stand-ins: a job group is ended, never everything', !\SslPlugin\Ispmanager\Posix::kill(-1, 9) && !\SslPlugin\Ispmanager\Posix::kill(0, 9) && \SslPlugin\Ispmanager\Posix::kill(-$pid, 9) && proc_close($sleeper) !== 0);
+$unknown = false;
+try {
+    \SslPlugin\Ispmanager\Posix::geteuid('/nowhere');
+} catch (\RuntimeException) {
+    $unknown = true;
+}
+check('stand-ins: an unknown user stops the program', $unknown);
 check('panel address', PanelApi::validAddress('192.0.2.10:1500') && PanelApi::validAddress('[2001:db8::1]:1500') && !PanelApi::validAddress('evil.example:1500') && !PanelApi::validAddress('1.2.3.4:1500/x') && !PanelApi::validAddress('999.2.3.4:1500'));
 
 // ---------------------------------------------------------------- what a customer's process may ask

@@ -13,17 +13,17 @@ fail() { echo "AutoInstall SSL was not installed: $1" >&2; exit 1; }
 [ -x "$MGR/sbin/mgrctl" ] && [ -e "$MGR/etc/ispmgr.conf" ] || fail "ISPmanager 6 was not found on this server."
 [ -f "$SRC/core/src/Autoload.php" ] && [ -f "$SRC/VERSION" ] || fail "the package is not complete."
 [ "$SRC" != "$DIR" ] || fail "please run it from the unpacked package, not from $DIR."
-for tool in runuser setsid timeout; do command -v $tool >/dev/null || fail "$tool is missing (package util-linux / coreutils)."; done
+for tool in runuser setsid timeout getent; do command -v $tool >/dev/null || fail "$tool is missing (package util-linux / coreutils / glibc)."; done
 
 # a PHP 8.1 or later with what the plugin needs: the system's, or one of ISPmanager's own (/opt/phpNN)
 PHP=""
 for bin in /usr/bin/php8.4 /usr/bin/php8.3 /usr/bin/php8.2 /usr/bin/php8.1 /usr/bin/php /opt/php84/bin/php /opt/php83/bin/php /opt/php82/bin/php /opt/php81/bin/php; do
   [ -x "$bin" ] || continue
-  if "$bin" -d auto_prepend_file= -r 'exit(PHP_VERSION_ID >= 80100 && !array_diff(["curl","openssl","mbstring","json","posix"], array_map("strtolower", get_loaded_extensions())) && function_exists("proc_open") ? 0 : 1);' >/dev/null 2>&1; then
+  if "$bin" -d auto_prepend_file= -r 'exit(PHP_VERSION_ID >= 80100 && !array_diff(["curl","openssl","mbstring","json"], array_map("strtolower", get_loaded_extensions())) && function_exists("proc_open") ? 0 : 1);' >/dev/null 2>&1; then
     PHP=$(readlink -f "$bin"); break
   fi
 done
-[ -n "$PHP" ] || fail "no PHP 8.1 or later with curl, openssl, mbstring and posix was found. Install PHP 8.4 in ISPmanager (Software configuration), then run this again."
+[ -n "$PHP" ] || fail "no PHP 8.1 or later with curl, openssl and mbstring was found. Install PHP 8.4 in ISPmanager (Software configuration), then run this again."
 
 # the new code goes in as a whole; data/ stays
 install -d -m 0755 -o root -g root "$DIR"

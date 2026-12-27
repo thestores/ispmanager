@@ -24,6 +24,7 @@ use SslPlugin\Web\AfterPost;
 use SslPlugin\Web\App;
 use SslPlugin\Web\FormGuard;
 
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() === 0) {
     exit(1);
 }

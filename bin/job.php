@@ -36,6 +36,7 @@ if (PHP_SAPI === 'cli' && ($argv[1] ?? '') === 'version') {
     echo Plugin::version(), ' (core ', \SslPlugin\Version::current(), ', PHP ', PHP_VERSION, ")\n";
     exit(0);
 }
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() === 0 || ($argv[1] ?? '') !== 'run') {
     fwrite(STDERR, "Started by the scheduler only.\n");
     exit(1);

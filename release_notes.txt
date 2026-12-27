@@ -1,5 +1,8 @@
 AutoInstall SSL for ISPmanager
 
+4.0.0-dev.5 (2026-12-27) - AlmaLinux
+- Works with ISPmanager's own PHP on AlmaLinux 9, which comes without the posix extension
+
 4.0.0-dev.4 (2026-12-27) - fix
 - When ISPmanager has no active licence it answers "OK" and changes nothing: the plugin now notices and says so
 

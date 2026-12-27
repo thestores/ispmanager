@@ -15,7 +15,7 @@ The customer pastes the token and picks a website; validation, issue, installati
 ## Requirements
 
 - ISPmanager 6 on Linux, root access
-- PHP 8.1 or later on the command line with curl, openssl, mbstring and posix (the system's or one of ISPmanager's own)
+- PHP 8.1 or later on the command line with curl, openssl and mbstring (the system's or one of ISPmanager's own)
 
 ## Install, update, remove
 

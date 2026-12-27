@@ -15,6 +15,7 @@ use SslPlugin\Ispmanager\Domains;
 use SslPlugin\Ispmanager\Plugin;
 use SslPlugin\Ispmanager\Scheduler;
 
+require_once dirname(__DIR__) . '/core/src/Ispmanager/posix_functions.php';
 if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) {
     exit(1);
 }
