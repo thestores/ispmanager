@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace SslPlugin\Ispmanager;
 
 /**
- * The plugin's pages inside a dark ISPmanager skin.
+ * The plugin's pages inside a dark ISPmanager theme.
  *
- * Evolution shows a plugin page in a frame of the same address, so the page can look at the frame it sits in: when
- * the panel around it is dark, the page takes its dark colours and the panel's own background (the frame itself is
- * always white in Evolution, so the look starts at the element that holds it). Opened on its own
- * (Enhanced skin, a direct address) or in a light skin, nothing changes.
+ * ISPmanager shows a plugin page in a frame of the same address, so the page can look at the panel around its frame:
+ * when that is dark, the page takes its dark colours and the panel's own background. The panel changes its theme
+ * without loading its pages again, so an open page looks again every moment. In a light theme nothing changes.
  */
 final class Skin
 {
@@ -30,10 +29,13 @@ final class Skin
             . 'html[data-sp-dark] .sp-brand:not(.sp-brand--product) img{background:#fff;padding:6px 10px;border-radius:6px}'
             . 'html[data-sp-dark] .sp a:not(.sp-btn){color:var(--sp-accent-ink)}'
             . '</style>'
-            . '<script>(function(){try{var f=window.frameElement;if(!f){return;}var w=window.parent,e=f.parentElement;'
-            . 'while(e&&e.nodeType===1){var c=w.getComputedStyle(e).backgroundColor,m=c.match(/[\d.]+/g);'
-            . 'if(m&&m.length>=3&&(m.length<4||parseFloat(m[3])>0.5)){'
-            . 'if(0.2126*m[0]+0.7152*m[1]+0.0722*m[2]<110){var h=document.documentElement;h.setAttribute("data-sp-dark","1");h.style.background=c;}'
-            . 'return;}e=e.parentElement;}}catch(x){}})();</script>';
+            // the panel may write a colour in any notation (rgb, color(srgb ...), oklch): one painted pixel tells what it is
+            . '<script>(function(){var p=document.createElement("canvas");p.width=p.height=1;p=p.getContext("2d",{willReadFrequently:true});'
+            . 'function rgba(c){p.clearRect(0,0,1,1);p.fillStyle="#fff";p.fillStyle=c;p.fillRect(0,0,1,1);return p.getImageData(0,0,1,1).data;}'
+            . 'function look(){try{var f=window.frameElement;if(!f){return;}var w=window.parent,e=f.parentElement,h=document.documentElement;'
+            . 'while(e&&e.nodeType===1){var c=w.getComputedStyle(e).backgroundColor,m=rgba(c);if(m[3]>127){'
+            . 'if(0.2126*m[0]+0.7152*m[1]+0.0722*m[2]<110){h.setAttribute("data-sp-dark","1");h.style.background=c;}'
+            . 'else{h.removeAttribute("data-sp-dark");h.style.background="";}'
+            . 'return;}e=e.parentElement;}}catch(x){}}look();setInterval(look,1500);})();</script>';
     }
 }
