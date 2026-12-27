@@ -8,6 +8,7 @@
  * @var array<string,int> $counts
  * @var int $writtenAt  when the scheduler last finished, 0 = never
  * @var string $version
+ * The administrator's only: string $self, FormGuard $guard, ?array $flash, bool $scheduled, bool $tssReady, string $newVersion
  */
 use SslPlugin\View\View;
 
@@ -27,9 +28,33 @@ $ago = static function (int $time): string {
         <h1 class="sp-title">Overview</h1>
         <p class="sp-lead"><?= $admin ? 'Certificates the customers on this server manage with the plugin.' : 'Certificates your customers manage with the plugin.' ?> To add one, sign in as the customer and open AutoInstall SSL there.</p>
     </div>
+<?php if ($admin): ?>
+    <div class="sp-row">
+        <a class="sp-btn" href="<?= $e($self . '?page=log') ?>">Log</a>
+        <a class="sp-btn" href="<?= $e($self . '?page=settings') ?>">Settings</a>
+        <a class="sp-btn" href="<?= $e($self . '?page=update') ?>">Updates</a>
+        <form method="post" action="<?= $e($self) ?>">
+            <input type="hidden" name="<?= $e($guard::FIELD) ?>" value="<?= $e($guard->token('run')) ?>">
+            <input type="hidden" name="do" value="run">
+            <button class="sp-btn sp-btn--primary" type="submit">Check all customers now</button>
+        </form>
+    </div>
+<?php endif; ?>
 </div>
+<?php if ($admin && $flash !== null): ?>
+<?= $this->part('notice', $flash) ?>
+<?php endif; ?>
+<?php if ($admin && $newVersion !== ''): ?>
+<?= $this->part('notice', ['tone' => 'info', 'title' => 'Version ' . $newVersion . ' is available', 'text' => 'See what is new and install it on the Updates page.', 'action' => '<a class="sp-btn" href="' . $e($self . '?page=update') . '">Updates</a>']) ?>
+<?php endif; ?>
+<?php if ($admin && !$tssReady): ?>
+<?= $this->part('notice', ['tone' => 'warning', 'title' => 'TheSSLStore tokens need your API credentials', 'text' => 'Customers with a TheSSLStore token are told the setup is not finished until you enter your reseller Partner Code and API key' . ($sandbox ? ' for the test environment' : '') . ' in Settings. GoGetSSL tokens work without them.', 'action' => '<a class="sp-btn" href="' . $e($self . '?page=settings') . '">Settings</a>']) ?>
+<?php endif; ?>
+<?php if ($admin && !$scheduled): ?>
+<?= $this->part('notice', ['tone' => 'danger', 'title' => 'The scheduled task is missing', 'text' => 'Without it certificates only move on when a customer opens the page. Install the plugin again (same version) to put the task back (/etc/cron.d/autoinstallssl).']) ?>
+<?php endif; ?>
 <?php if ($sandbox && $admin): ?>
-<?= $this->part('notice', ['tone' => 'warning', 'title' => 'Test mode is on', 'text' => 'Tokens are checked against the test environment and certificates are not trusted by browsers.']) ?>
+<?= $this->part('notice', ['tone' => 'warning', 'title' => 'Test mode is on', 'text' => 'Tokens are checked against the test environment and certificates are not trusted by browsers. Switch it off in Settings before customers use the plugin.']) ?>
 <?php endif; ?>
 <?php if ($admin && $writtenAt > 0 && time() - $writtenAt > 3600): ?>
 <?= $this->part('notice', ['tone' => 'warning', 'title' => 'The background job has not finished a run for over an hour', 'text' => 'Last run: ' . gmdate('j M Y, H:i', $writtenAt) . ' UTC. Check /etc/cron.d/autoinstallssl.']) ?>

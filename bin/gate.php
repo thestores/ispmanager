@@ -5,18 +5,22 @@ declare(strict_types=1);
 /**
  * /mancgi/autoinstallssl. ISPmanager starts this as ROOT for anybody who asks and checks no sign-in, so nothing
  * happens here before Gate has named the visitor. A customer's page is then made by bin/user.php running as that
- * customer; the overview of an administrator or reseller by bin/overview.php running as nobody. Root itself only
- * checks, answers the short list of questions in Rights, and puts the frame around the result.
+ * customer; a reseller's overview by bin/overview.php running as nobody. Root itself only checks, answers the short
+ * list of questions in Rights, and puts the frame around the result. Only the administrator's own pages (settings,
+ * log, updates: AdminApp) are made by root, from the plugin's own files.
  */
 
-use SslPlugin\Config;
 use SslPlugin\I18n\Lang;
 use SslPlugin\Ispmanager\Accounts;
+use SslPlugin\Ispmanager\AdminApp;
 use SslPlugin\Ispmanager\Gate;
 use SslPlugin\Ispmanager\Page;
 use SslPlugin\Ispmanager\Plugin;
 use SslPlugin\Ispmanager\Rights;
 use SslPlugin\Ispmanager\Worker;
+use SslPlugin\View\View;
+use SslPlugin\Web\AfterPost;
+use SslPlugin\Web\FormGuard;
 
 const MAX_POST = 262144;
 
@@ -63,14 +67,32 @@ try {
         parse_str($raw, $post);
     }
 
+    if ($visitor['level'] >= Plugin::LEVEL_ADMIN) {
+        Plugin::boot(); // these pages are in English
+        $guard = new FormGuard($visitor['secret'], $visitor['user']);
+        $app   = new AdminApp($guard, new View(dirname(__DIR__) . '/core/templates', ['self' => Plugin::PAGE, 'guard' => $guard]), $visitor['user']);
+        $after = new AfterPost(Plugin::DATA, $visitor['secret'] . '|' . $visitor['user']);
+        $file  = $app->diagnostics($method, $query);
+        if ($file !== null) {
+            echo Page::file($file['name'], $file['type'], $file['body']);
+            exit(0);
+        }
+        // the page a form produced is kept for one view, so a reload never sends the form again
+        $html = $method === 'GET' ? $after->take($query[AfterPost::PARAM] ?? null) : null;
+        unset($query[AfterPost::PARAM]);
+        $html ??= $app->handle($method, $query, $post);
+        $id     = $method === 'POST' ? $after->keep($html) : '';
+        echo $id !== '' ? Page::goTo(AfterPost::url(Plugin::PAGE, $query, $id), $host)
+            : Page::html($html, $host, true, ($query['page'] ?? '') === 'settings' ? (string)file_get_contents(dirname(__DIR__) . '/core/templates/ispmanager/logo.js') : '');
+        exit(0);
+    }
+
     $request = ['method' => $method, 'query' => $query, 'post' => $post, 'secret' => $visitor['secret'], 'user' => $visitor['user'], 'language' => $visitor['language']];
     $wide    = $visitor['level'] > Plugin::LEVEL_USER;
     if (!$wide) {
         $run = Worker::run($visitor['user'], Plugin::php('user.php'), [], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 290, (new Rights($visitor['user']))->answer(...));
     } else {
-        $request['overview'] = Accounts::overview($visitor['level'] >= Plugin::LEVEL_ADMIN ? '' : $visitor['user']);
-        $request['admin']    = $visitor['level'] >= Plugin::LEVEL_ADMIN;
-        $request['sandbox']  = Config::load(Plugin::CONFIG)->environment()->mode() !== \SslPlugin\Gateway\Environment::PRODUCTION;
+        $request['overview'] = Accounts::overview($visitor['user']);
         $run = Worker::run('nobody', Plugin::php('overview.php'), ['HOME' => '/'], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 60, null);
     }
     if (trim($run['err']) !== '') {

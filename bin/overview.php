@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The administrator's or a reseller's overview, running as nobody: bin/gate.php (root) chose the rows this visitor
+ * A reseller's overview, running as nobody: bin/gate.php (root) chose the rows this visitor
  * may see and hands them over; this script only turns them into a page. Read only.
  */
 
@@ -27,8 +27,8 @@ $overview = Overview::load($temp);
 unlink($temp);
 $view = new View(dirname(__DIR__) . '/core/templates', ['self' => Plugin::PAGE, 'guard' => new FormGuard((string)$request['secret'], (string)$request['user'])]);
 echo json_encode(['type' => 'html', 'body' => base64_encode($view->render('ispmanager/overview', [
-    'admin'     => (bool)$request['admin'],
-    'sandbox'   => (bool)$request['sandbox'],
+    'admin'     => false,
+    'sandbox'   => false,
     'rows'      => $overview->rows,
     'counts'    => $overview->counts,
     'writtenAt' => $overview->writtenAt,

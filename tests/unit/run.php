@@ -7,17 +7,22 @@ declare(strict_types=1);
 require $argv[1] . '/core/src/Autoload.php';
 
 use SslPlugin\Ispmanager\Accounts;
+use SslPlugin\Ispmanager\AdminApp;
 use SslPlugin\Ispmanager\ApiException;
 use SslPlugin\Ispmanager\Calls;
 use SslPlugin\Ispmanager\Domains;
+use SslPlugin\Ispmanager\Diagnostics;
 use SslPlugin\Ispmanager\Gate;
 use SslPlugin\Ispmanager\Keys;
 use SslPlugin\Ispmanager\Page;
 use SslPlugin\Ispmanager\PanelApi;
+use SslPlugin\Ispmanager\Plugin;
 use SslPlugin\Ispmanager\ProofZones;
+use SslPlugin\Ispmanager\Queue;
 use SslPlugin\Ispmanager\Rights;
 use SslPlugin\Ispmanager\Scheduler;
 use SslPlugin\Ispmanager\Sites;
+use SslPlugin\Ispmanager\Updater;
 use SslPlugin\Ispmanager\Worker;
 use SslPlugin\Order\CertBundle;
 
@@ -142,7 +147,7 @@ $allowed = static function (string $call, array $params = []) use ($rights, &$as
 };
 [$pem, $key] = certificate('one.test');
 check('list the websites', $allowed('sites') && $asked[0] === 'webdomain');
-check('put a certificate on a website', $allowed('use', ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab']) && $asked[1] === ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab', 'secure' => 'on', 'sok' => 'ok']);
+check('put a certificate on a website', $allowed('use', ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab']) && $asked[1] === ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab', 'secure' => 'on', 'ais_own' => '1', 'sok' => 'ok']);
 check('add a certificate', $allowed('add', ['crtname' => 'ais-one.test-0123456789ab', 'crt' => $pem, 'key' => $key]));
 check('an international website name', $allowed('site', ['elid' => 'müller.test']));
 foreach ([
@@ -253,6 +258,135 @@ check('removed accounts leave, switched-off ones keep their rows', array_keys($i
 $users = null;
 check('what a run did is in the log', in_array('customer alice: 1 certificate(s) checked', $lines, true));
 check('the panel does not answer: nothing is forgotten', !$scheduler->run(false) && json_decode(file_get_contents($temp . '/index.json'), true)['accounts'] === $index);
+
+// ---------------------------------------------------------------- what the panel reported
+$users = ['alice' => ['owner' => '', 'active' => true], 'bob' => ['owner' => '', 'active' => false]];
+$args  = [];
+$fails = false;
+$busy  = new Scheduler($temp, static function (string $user, array $given) use (&$args, &$fails): array {
+    $args[] = [$user, ...$given];
+
+    return $fails ? ['status' => 'timeout', 'out' => '', 'err' => '', 'code' => 1] : ['status' => 'done', 'out' => '{"ran":true,"certificates":[]}', 'err' => '', 'code' => 0];
+}, static function () use (&$users): ?array {
+    return $users;
+}, static fn (string $user): string => $temp . '/home/' . $user, static fn (): bool => true);
+$queue = $busy->queue();
+$queue->add('alice', ['sites' => true, 'look' => ['ONE.test', '--now', 'two.test']], 0, 1000);
+$queue->add('alice', ['look' => ['two.test']], 10, 1000);
+check('events of one customer are one entry', $queue->next() === 1010 && $queue->due(1009) === [] && $queue->due(1010) === ['alice']);
+$queue->add('../x', ['sites' => true]);
+$queue->add('bob', ['sites' => true], 0, 1000);
+$queue->add('gone', [], 0, 1000);
+$busy->drain(5);
+check('one run, with the websites that were saved', $args === [['alice', 'run', '--sites', '--look=one.test', '--look=two.test']]);
+check('nothing waits for switched-off and removed accounts', $queue->isEmpty());
+$args  = [];
+$fails = true;
+$queue->add('alice', ['look' => ['one.test']]);
+$busy->drain(5);
+$left = json_decode(file_get_contents($temp . '/queue.json'), true);
+check('a run that failed keeps what was reported, for later', count($args) === 1 && $left['alice']['look'] === ['one.test'] && $left['alice']['due'] > time() + 200);
+$queue->add('alice', [], 100000, time());
+check('a customer never waits longer than the first event allows', $queue->next() <= time() + 301);
+$fails = false;
+@unlink($temp . '/queue.json');
+$queue->add('alice', ['look' => ['one.test']]);
+$users = null;
+$busy->drain(5);
+check('the panel does not answer: the event stays', !$queue->isEmpty());
+@unlink($temp . '/queue.json');
+
+// ---------------------------------------------------------------- signed updates
+if (function_exists('sodium_crypto_sign_keypair') && is_executable('/bin/bash')) {
+    $pair = sodium_crypto_sign_keypair();
+    $live = $temp . '/live';
+    $cdn  = [];
+    /** Puts a version with a working (or broken) installer on the pretended server. */
+    $publish = static function (string $version, string $installer = '', array $change = [], ?string $key = null) use ($temp, $live, $pair, &$cdn): void {
+        $src = $temp . '/src-' . bin2hex(random_bytes(3));
+        foreach (['scripts', 'core/src', 'bin'] as $folder) {
+            mkdir($src . '/' . $folder, 0755, true);
+        }
+        file_put_contents($src . '/VERSION', $version . "\n");
+        file_put_contents($src . '/scripts/install.sh', $installer !== '' ? $installer : 'set -e; S=$(cd "$(dirname "$0")/.." && pwd); mkdir -p ' . $live . '/data; for p in bin core scripts VERSION; do rm -rf "' . $live . '/$p"; cp -r "$S/$p" ' . $live . "/; done\n");
+        foreach (['core/src/Autoload.php', 'bin/gate.php', 'bin/update.php'] as $file) {
+            file_put_contents($src . '/' . $file, "<?php\n");
+        }
+        file_put_contents($src . '/bin/job.php', '<?php echo trim(file_get_contents(dirname(__DIR__) . "/VERSION")), " (test)\n";');
+        exec('tar -czf ' . $src . '.tar.gz -C ' . $src . ' VERSION scripts core bin');
+        $files = [];
+        foreach (['VERSION', 'scripts/install.sh', 'core/src/Autoload.php', 'bin/gate.php', 'bin/update.php', 'bin/job.php'] as $file) {
+            $files[$file] = hash_file('sha256', $src . '/' . $file);
+        }
+        $asset = 'autoinstallssl-ispmanager.tar.gz';
+        $json  = json_encode($change + ['format' => 1, 'product' => Updater::PRODUCT, 'version' => $version, 'released' => '', 'notes' => 'News', 'min_php' => '8.1', 'asset' => $asset, 'size' => filesize($src . '.tar.gz'), 'sha256' => hash_file('sha256', $src . '.tar.gz'), 'files' => $files]);
+        $cdn   = ['release.json' => $json, 'release.json.sig' => json_encode(['key' => 'test', 'sig' => base64_encode(sodium_crypto_sign_detached($json, $key ?? sodium_crypto_sign_secretkey($pair)))]), $version . '/' . $asset => file_get_contents($src . '.tar.gz')];
+        if (!is_dir($live)) {
+            exec('bash ' . $src . '/scripts/install.sh');
+        }
+    };
+    $publish('4.0.0');
+    file_put_contents($live . '/data/config.json', 'kept');
+    $updater = new Updater(
+        static function (string $url) use (&$cdn): ?string {
+            return $cdn[substr($url, 12)] ?? null;
+        },
+        static function (string $url, string $file) use (&$cdn): bool {
+            return isset($cdn[substr($url, 12)]) && file_put_contents($file, $cdn[substr($url, 12)]) !== false;
+        },
+        static function (array $command): array {
+            exec(implode(' ', array_map('escapeshellarg', $command)) . ' 2>&1', $out, $code);
+
+            return [$code, implode("\n", $out)];
+        },
+        [base64_encode(sodium_crypto_sign_publickey($pair))],
+        'https://cdn/',
+        $live,
+        $temp . '/work',
+        $live . '/data/update.json',
+    );
+    check('the same version is no update', !$updater->check()['available'] && !$updater->install()['ok']);
+    $publish('4.1.0');
+    check('a newer signed version is offered', $updater->check()['available'] && $updater->state()['notes'] === 'News' && $updater->autoInstallable());
+    check('and installed, settings kept', $updater->install()['ok'] && Updater::versionIn($live) === '4.1.0' && file_get_contents($live . '/data/config.json') === 'kept' && $updater->state()['backup'] === '4.0.0');
+    check('going back works once', $updater->rollback()['ok'] && Updater::versionIn($live) === '4.0.0' && !$updater->rollback()['ok']);
+    check('what was taken back is not installed by itself', $updater->check()['available'] && !$updater->autoInstallable());
+    $publish('4.2.0', '', [], sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair()));
+    check('a strange signature', !$updater->install()['ok'] && Updater::versionIn($live) === '4.0.0');
+    $publish('4.2.0', '', ['product' => 'autoinstallssl-directadmin']);
+    check('another panel\'s release', !$updater->install()['ok'] && Updater::versionIn($live) === '4.0.0');
+    $publish('4.2.0', '', ['sha256' => str_repeat('0', 64)]);
+    check('a changed package', !$updater->install()['ok'] && Updater::versionIn($live) === '4.0.0');
+    $publish('4.2.0', "exit 3\n");
+    $broken = $updater->install();
+    check('a version that does not install is taken back', !$broken['ok'] && str_contains($broken['message'], '4.0.0 was put back') && Updater::versionIn($live) === '4.0.0' && !$updater->autoInstallable());
+} else {
+    echo "(no sodium: the tests of the updater were left out)\n";
+}
+
+// ---------------------------------------------------------------- the administrator's pages
+$guard  = new \SslPlugin\Web\FormGuard('secret', 'root');
+$view   = new \SslPlugin\View\View($argv[1] . '/core/templates', ['self' => Plugin::PAGE, 'guard' => $guard]);
+$tried  = [];
+$admin  = new AdminApp($guard, $view, 'root', $temp . '/credentials.json', static function (string $mode, string $header) use (&$tried): bool {
+    $tried[] = $mode;
+
+    return true;
+}, static fn (): bool => true);
+$form = static fn (string $action, array $fields): array => $fields + [$guard::FIELD => $guard->token($action)];
+$html = $admin->handle('POST', ['page' => 'settings'], ['do' => 'credentials', 'tss_code_sandbox' => '123', 'tss_key_sandbox' => 'abcdef']);
+check('a form without its mark saves nothing', str_contains($html, 'were not saved') && !is_file($temp . '/credentials.json'));
+$html = $admin->handle('POST', ['page' => 'settings'], $form('credentials', ['do' => 'credentials', 'tss_code_sandbox' => '1234567', 'tss_key_sandbox' => 'abcdefghijkl9876']));
+check('credentials are saved for root only and tried', $tried === ['sandbox'] && is_file($temp . '/credentials.json') && (fileperms($temp . '/credentials.json') & 0777) === 0600);
+check('the key is never shown again', !str_contains($html, 'abcdefghijkl9876'));
+$html = $admin->handle('POST', [], $form('settings', ['do' => 'run']));
+check('a mark is good for its own action only', str_contains($html, 'Nothing was changed'));
+$html = $admin->handle('GET', ['page' => 'log'], []) . $admin->handle('GET', ['page' => 'update'], []) . $admin->handle('GET', ['page' => 'settings'], []) . $admin->handle('GET', [], []);
+check('every page is made', substr_count($html, '<h1') === 4 && !str_contains($html, 'DirectAdmin') && !str_contains($html, 'cPanel'));
+file_put_contents($temp . '/job.log', "2026-12-27 10:00:00 run one\n2026-12-27 10:01:00 error two\nnonsense\n");
+check('the log is read newest first', array_column(Plugin::tail(9, false, $temp . '/job.log'), 'text') === ['two', 'one'] && count(Plugin::tail(9, true, $temp . '/job.log')) === 1);
+$text = Diagnostics::text(['PHP' => '8'], ['support_url' => 'https://secret.example'], \SslPlugin\Gateway\Credentials::load($temp . '/credentials.json'), \SslPlugin\Whm\Overview::load($temp . '/index.json'), Plugin::tail(9, true, $temp . '/job.log'), []);
+check('diagnostics hold no secrets', str_contains($text, 'test saved') && str_contains($text, 'two') && !str_contains($text, 'abcdefghijkl9876') && !str_contains($text, 'secret.example'));
 
 // ---------------------------------------------------------------- the frame around a page
 $html = Page::html('<script>alert(1)</script>', 'isp.test:1500');

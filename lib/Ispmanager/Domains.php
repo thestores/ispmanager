@@ -129,7 +129,7 @@ final class Domains implements \SslPlugin\Panel\Domains
     }
 
     /** The panel shows an international name in its own letters; certificates and DNS use the xn-- form. */
-    private static function ascii(string $name): string
+    public static function ascii(string $name): string
     {
         $name = self::plain($name);
         if (preg_match('/[^\x20-\x7e]/', $name) === 1 && function_exists('idn_to_ascii')) {

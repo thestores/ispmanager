@@ -17,6 +17,7 @@ use SslPlugin\Panel\PanelName;
  *     data/                                 config.json (0644); index.json, job.log, credentials.json, relay/ (root only)
  *   /usr/local/mgr5/etc/xml/ispmgr_mod_autoinstallssl.xml    the menu entry and the page
  *   /usr/local/mgr5/addon/autoinstallssl                     starts bin/open.php
+ *   /usr/local/mgr5/addon/autoinstallssl_event               the panel's events: starts bin/event.php in the background
  *   /usr/local/mgr5/cgi/autoinstallssl                       starts bin/gate.php
  *   /run/autoinstallssl/                    tickets, page sessions, the panel sessions of the customers' processes
  */
@@ -90,5 +91,40 @@ final class Plugin
         if ((int)@filesize(self::LOG) > 2097152) {
             @rename(self::LOG, self::LOG . '.1');
         }
+    }
+
+    /**
+     * The log's latest lines, newest first.
+     *
+     * @return array<int,array{time:string,kind:string,text:string}>
+     */
+    public static function tail(int $lines, bool $problems = false, string $log = self::LOG): array
+    {
+        $out = [];
+        foreach (array_reverse(@file($log, FILE_IGNORE_NEW_LINES) ?: []) as $line) {
+            if (preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (run|error) (.*)$/', $line, $m) === 1 && (!$problems || $m[2] === 'error')) {
+                $out[] = ['time' => $m[1], 'kind' => $m[2], 'text' => $m[3]];
+                if (count($out) >= $lines) {
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Starts one of the plugin's scripts as root, detached from the caller (an update replaces the caller's own files).
+     *
+     * @param string[] $args
+     */
+    public static function background(string $script, array $args): bool
+    {
+        if (posix_geteuid() !== 0) {
+            return false;
+        }
+        exec('/usr/bin/setsid ' . implode(' ', array_map(escapeshellarg(...), array_merge(self::php($script), $args))) . ' </dev/null >/dev/null 2>&1 &', $out, $code);
+
+        return $code === 0;
     }
 }

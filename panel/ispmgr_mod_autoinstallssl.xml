@@ -4,6 +4,12 @@
   <handler name="autoinstallssl" type="xml">
     <func name="autoinstallssl"/>
   </handler>
+  <handler name="autoinstallssl_event" type="cgi" ignore_errors="yes">
+    <event name="webdomain.edit" after="yes"/>
+    <event name="webdomain.delete" after="yes"/>
+    <event name="user.resume" after="yes"/>
+    <event name="user.delete" after="yes"/>
+  </handler>
   <metadata name="autoinstallssl" type="form" level="user+">
     <form>
       <field name="page" fullwidth="yes"><frame name="page" fullheight="yes" keepalive="yes"/></field>

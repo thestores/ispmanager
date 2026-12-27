@@ -18,8 +18,11 @@ use SslPlugin\View\View;
  */
 final class Page
 {
-    /** @return string the whole answer, headers included */
-    public static function html(string $content, string $host, bool $wide = false): string
+    /**
+     * @param string $ownScript a script of the plugin's own files that this page needs on top
+     * @return string the whole answer, headers included
+     */
+    public static function html(string $content, string $host, bool $wide = false, string $ownScript = ''): string
     {
         $core   = Plugin::DIR . '/core';
         $config = Config::load(Plugin::CONFIG);
@@ -38,7 +41,7 @@ final class Page
             . "\nbody{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}.sp{max-width:" . ($wide ? 1200 : 1100) . 'px;margin:0 auto;padding:16px;text-align:left}</style>'
             . str_replace('<script>', $script, Skin::dark()) . '</head><body>'
             . '<div class="sp"' . ($accent !== '' ? ' style="--sp-accent:' . $e($accent) . '"' : '') . '>' . $head . $content . $foot . '</div>'
-            . $script . (string)@file_get_contents($core . '/assets/sslplugin.js') . '</script></body></html>';
+            . $script . (string)@file_get_contents($core . '/assets/sslplugin.js') . "\n" . $ownScript . '</script></body></html>';
 
         return self::headers('text/html; charset=utf-8', self::policy($nonce, $host)) . $body;
     }

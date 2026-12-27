@@ -17,6 +17,8 @@ final class Scheduler
 {
     public const TIMEOUT = 280;
     public const CYCLE   = 255;
+    /** a process that works through the queue ends after this many seconds; the cron run takes what is left */
+    public const DRAIN   = 900;
 
     private readonly \Closure $job;
     private readonly \Closure $users;
@@ -41,11 +43,45 @@ final class Scheduler
         };
     }
 
+    public function queue(): Queue
+    {
+        return new Queue($this->data . '/queue.json');
+    }
+
+    /**
+     * Works through what the panel reported while anything waits. Returns at once when another process does so already:
+     * that one sees the new entry.
+     */
+    public function drain(int $seconds = self::DRAIN): void
+    {
+        $lock = @fopen($this->data . '/drain.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return;
+        }
+        $until = time() + $seconds;
+        try {
+            while (time() < $until && ($next = $this->queue()->next()) !== null) {
+                if ($next > time()) {
+                    sleep(min(5, $next - time()));
+                    continue;
+                }
+                $user = $this->queue()->due(time())[0] ?? '';
+                if ($user === '' || !$this->run(false, $user, true)) {
+                    return; // the panel does not answer: the next cron run takes the entry
+                }
+                $this->queue()->take($user, time()); // a removed account: nothing took it
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
     /** @return bool false when another run is going on or the panel did not list its accounts */
-    public function run(bool $sites, string $only = ''): bool
+    public function run(bool $sites, string $only = '', bool $wait = false): bool
     {
         $lock = @fopen($this->data . '/scheduler.lock', 'c');
-        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        if ($lock === false || !flock($lock, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
             return false;
         }
         try {
@@ -66,13 +102,18 @@ final class Scheduler
             usort($names, static fn (string $a, string $b): int => [$turns[$a] ?? 0, $a] <=> [$turns[$b] ?? 0, $b]);
             $end = microtime(true) + self::CYCLE;
             foreach ($names as $user) {
-                if (!$users[$user]['active'] || ($only !== '' && $user !== $only)) {
+                if ($only !== '' && $user !== $only) {
+                    continue;
+                }
+                if (!$users[$user]['active']) {
+                    $this->queue()->take($user, time());
                     continue;
                 }
                 $home = ($this->home)($user);
                 // no folder of the plugin in the home: nothing to do (is_dir only looks, root opens nothing in there)
                 if ($home === '' || !is_dir($home . '/.sslplugin')) {
                     unset($accounts[$user]);
+                    $this->queue()->take($user, time());
                     continue;
                 }
                 if (microtime(true) >= $end) {
@@ -80,7 +121,8 @@ final class Scheduler
                     break;
                 }
                 $turns[$user] = time();
-                $this->runUser($user, $sites, min($end, microtime(true) + self::TIMEOUT), $accounts);
+                $queued = $this->queue()->take($user, time()) ?? ['sites' => false, 'look' => []];
+                $this->runUser($user, $sites || $queued['sites'], $queued['look'], min($end, microtime(true) + self::TIMEOUT), $accounts);
             }
             $file->write($turns);
             ksort($accounts);
@@ -93,13 +135,20 @@ final class Scheduler
         return true;
     }
 
-    /** @param array<string,mixed> $accounts changed in place */
-    private function runUser(string $user, bool $sites, float $deadline, array &$accounts): void
+    /**
+     * @param string[] $look websites whose certificate is compared at once
+     * @param array<string,mixed> $accounts changed in place
+     */
+    private function runUser(string $user, bool $sites, array $look, float $deadline, array &$accounts): void
     {
-        $result = ($this->job)($user, array_merge(['run'], $sites ? ['--sites'] : []), $deadline);
+        $result = ($this->job)($user, array_merge(['run'], $sites ? ['--sites'] : [], array_map(static fn (string $site): string => '--look=' . $site, $look)), $deadline);
         $report = $result['status'] === 'done' ? json_decode($result['out'], true) : null;
         if (!is_array($report)) {
             ($this->log)('customer ' . $user . ': no usable report (' . $result['status'] . ')' . (trim($result['err']) !== '' ? ': ' . substr(trim($result['err']), 0, 300) : ''), 'error');
+
+            if ($sites || $look !== []) {
+                $this->queue()->add($user, ['sites' => $sites, 'look' => $look], 300); // what the panel reported is not lost
+            }
 
             return; // the rows of the last good run stay
         }

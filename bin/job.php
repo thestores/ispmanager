@@ -6,6 +6,8 @@ declare(strict_types=1);
  * The background run for ONE customer, started by bin/scheduler.php as that customer (never as root). It follows the
  * customer's orders (validation, issue, install, renewal, replacement) exactly as the pages do and prints the report
  * the scheduler keeps for the overview.
+ *
+ *   job.php run [--sites] [--look=WEBSITE]    job.php version (also as root: the updater's check that it starts)
  */
 
 use SslPlugin\Alert\Alerts;
@@ -16,15 +18,24 @@ use SslPlugin\Gateway\CurlTransport;
 use SslPlugin\Ispmanager\Channel;
 use SslPlugin\Ispmanager\Panel;
 use SslPlugin\Ispmanager\Plugin;
+use SslPlugin\Ispmanager\Queue;
 use SslPlugin\Order\Enroller;
 use SslPlugin\Order\Installer;
 use SslPlugin\Order\Prover;
 use SslPlugin\Order\Reissuer;
 use SslPlugin\Store\AccountStore;
 use SslPlugin\Store\ServerId;
+use SslPlugin\Store\StoreData;
 use SslPlugin\Support\ActivityLog;
 use SslPlugin\Worker\AccountJob;
 
+if (PHP_SAPI === 'cli' && ($argv[1] ?? '') === 'version') {
+    require dirname(__DIR__) . '/core/src/Autoload.php';
+    Plugin::boot();
+    class_exists(AccountJob::class);
+    echo Plugin::version(), ' (core ', \SslPlugin\Version::current(), ', PHP ', PHP_VERSION, ")\n";
+    exit(0);
+}
 if (PHP_SAPI !== 'cli' || posix_geteuid() === 0 || ($argv[1] ?? '') !== 'run') {
     fwrite(STDERR, "Started by the scheduler only.\n");
     exit(1);
@@ -54,6 +65,20 @@ try {
         $domains,
         log: $activity,
     );
+    // the website was saved in the panel: the plugin's certificates there are compared with what it serves in this run
+    foreach ($argv as $argument) {
+        $site = str_starts_with($argument, '--look=') ? substr($argument, 7) : '';
+        if ($site !== '' && Queue::validSlot($site)) {
+            $files->update(static function (StoreData $data) use ($site): void {
+                foreach ($data->all() as $record) {
+                    if ($record->unseenSince === 0 && in_array($site, array_map('strval', (array)($record->installed['sites'] ?? [])), true)) {
+                        $record->unseenSince = time();
+                        $data->put($record);
+                    }
+                }
+            });
+        }
+    }
     $sites  = in_array('--sites', $argv, true);
     $report = $job->run($sites);
     if ($sites && !$files->isFromAnotherServer($files->read())) {

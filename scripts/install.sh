@@ -57,11 +57,15 @@ for pair in addon:open.php cgi:gate.php; do
   chown root:root "$target.new"; chmod 0700 "$target.new"; mv -f "$target.new" "$target"
 done
 
-UM=$((RANDOM % 60))
+sed "s|@PHP@|$PHP $INI|" "$DIR/scripts/event.sh" > "$MGR/addon/autoinstallssl_event.new"
+chown root:root "$MGR/addon/autoinstallssl_event.new"; chmod 0700 "$MGR/addon/autoinstallssl_event.new"; mv -f "$MGR/addon/autoinstallssl_event.new" "$MGR/addon/autoinstallssl_event"
+
+UM=$((RANDOM % 60)); UU=$((RANDOM % 60)); UH=$((RANDOM % 5 + 1))
 cat > /etc/cron.d/autoinstallssl <<CRON
 # AutoInstall SSL for ISPmanager: background runs (one job per customer, as that customer)
 */5 * * * * root $PHP $INI $DIR/bin/scheduler.php >/dev/null 2>&1
 $UM 4 * * * root $PHP $INI $DIR/bin/scheduler.php --sites >/dev/null 2>&1
+$UU $UH * * * root $PHP $INI $DIR/bin/update.php check --auto >/dev/null 2>&1
 CRON
 chmod 0644 /etc/cron.d/autoinstallssl
 
