@@ -21,12 +21,11 @@ final class Rights
     private const HOST = '/^[a-z0-9_*](?:[a-z0-9_.*-]{0,251}[a-z0-9_])?\.?$/D';
     private const TEXT = '/^[\x20-\x21\x23-\x5b\x5d-\x7e]{1,255}$/D'; // no quotes, no backslash
 
-    // ais_own: the panel ignores it and hands it to its event, which then knows the change was our own (bin/event.sh)
     /** name => [panel function, changes something, field => pattern or fixed value] */
     private const CALLS = [
         'sites'         => ['webdomain', false, []],
         'site'          => ['webdomain.edit', false, ['elid' => self::SITE]],
-        'use'           => ['webdomain.edit', true, ['elid' => self::SITE, 'ssl_cert' => self::CERT, 'secure' => '=on', 'ais_own' => '=1', 'sok' => '=ok']],
+        'use'           => ['webdomain.edit', true, ['elid' => self::SITE, 'ssl_cert' => self::CERT, 'secure' => '=on', 'sok' => '=ok']],
         'certificates'  => ['sslcert', false, []],
         'certificate'   => ['sslcert.edit', false, ['elid' => self::CERT]],
         'add'           => ['sslcert.setcrt', true, ['crtname' => self::OWN, 'crt' => self::PEM, 'key' => self::PEM, 'cacrt' => self::PEM . '?', 'sok' => '=ok']],

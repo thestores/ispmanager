@@ -28,7 +28,8 @@ commit; `tools/build.sh` puts it together with this repository's adapter (`lib/I
 ## Things to know about ISPmanager
 
 - Events also arrive when a form is only opened: only `PARAM_sok=ok` is a real save. `PARAM_owner` and `PARAM_name`
-  say whose website it was, also when an administrator saved it. The plugin's own installs carry `ais_own=1`.
+  say whose website it was, also when an administrator saved it. The plugin's own calls
+  are known by their User-Agent (`PanelApi::AGENT`); a form field of our own does not reach the event.
 
 - A website has one certificate; the customer's certificate list keeps the earlier ones. The plugin's own entries are
   named `ais-...`, and only those are ever deleted.

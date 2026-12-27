@@ -17,9 +17,9 @@ bash tools/build.sh
 tar -czf - -C dist/build . | S 'mkdir -p ispdev && rm -rf ./ispdev/build && mkdir ispdev/build && tar -xzf - -C ispdev/build'
 if want lint; then
   python tools/i18n.py
-  S 'cd ispdev/build && for f in $(find . -name "*.php" -o -name "*.inc"); do php -l "$f" >/dev/null || exit 1; done; bash -n scripts/install.sh && bash -n scripts/uninstall.sh && php -r "exit(@simplexml_load_file(\"panel/ispmgr_mod_autoinstallssl.xml\") ? 0 : 1);" && echo "lint OK"'
+  S 'cd ispdev/build && { find . \( -name "*.php" -o -name "*.inc" \) -print0 | xargs -0 -P 2 -n 1 php -l >/dev/null || exit 1; }; bash -n scripts/install.sh && bash -n scripts/uninstall.sh && sh -n scripts/event.sh && php -r "exit(@simplexml_load_file(\"panel/ispmgr_mod_autoinstallssl.xml\") ? 0 : 1);" && echo "lint OK"'
 fi
 if want unit; then
-  tar -czf - tests/unit | S 'rm -rf ./ispdev/unit && mkdir ispdev/unit && tar -xzf - -C ispdev/unit && sudo php ispdev/unit/tests/unit/run.php "$HOME/ispdev/build"'
+  tar -czf - tests/unit scripts/event.sh | S 'rm -rf ./ispdev/unit && mkdir ispdev/unit && tar -xzf - -C ispdev/unit && sudo php ispdev/unit/tests/unit/run.php "$HOME/ispdev/build"'
 fi
 if want install; then S 'sudo bash ispdev/build/scripts/install.sh'; fi

@@ -14,6 +14,8 @@ namespace SslPlugin\Ispmanager;
  */
 final class PanelApi
 {
+    /** the panel hands it to its event (scripts/event.sh), which then knows the change was the plugin's own; it drops unknown fields */
+    public const AGENT = 'AutoInstallSSL-plugin';
     private const KEEP = 1800; // the panel ends an idle session after an hour by default
 
     private readonly string $folder;
@@ -106,6 +108,7 @@ final class PanelApi
             CURLOPT_TIMEOUT        => 90,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_PROXY          => '',
+            CURLOPT_USERAGENT      => self::AGENT,
             CURLOPT_FOLLOWLOCATION => false,
             // this server's own address (the panel does not listen on 127.0.0.1); its certificate is often self-signed
             CURLOPT_SSL_VERIFYPEER => false,

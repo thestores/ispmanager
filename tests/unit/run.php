@@ -147,7 +147,28 @@ $allowed = static function (string $call, array $params = []) use ($rights, &$as
 };
 [$pem, $key] = certificate('one.test');
 check('list the websites', $allowed('sites') && $asked[0] === 'webdomain');
-check('put a certificate on a website', $allowed('use', ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab']) && $asked[1] === ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab', 'secure' => 'on', 'ais_own' => '1', 'sok' => 'ok']);
+check('put a certificate on a website', $allowed('use', ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab']) && $asked[1] === ['elid' => 'one.test', 'ssl_cert' => 'ais-one.test-0123456789ab', 'secure' => 'on', 'sok' => 'ok']);
+$event = static function (array $env): string {
+    $dir = sys_get_temp_dir() . '/ais-event-' . bin2hex(random_bytes(6));
+    mkdir($dir, 0700);
+    file_put_contents("$dir/php", "#!/bin/sh\nshift\necho \"\$*\" > $dir/out.new; mv $dir/out.new $dir/out\n");
+    chmod("$dir/php", 0700);
+    file_put_contents("$dir/event.sh", str_replace('@PHP@', "$dir/php", (string)file_get_contents(dirname(__DIR__, 2) . '/scripts/event.sh')));
+    $process = proc_open(['/bin/sh', "$dir/event.sh"], [], $pipes, null, $env + ['PATH' => '/usr/bin:/bin']);
+    proc_close($process);
+    for ($i = 0; $i < 10 && !is_file("$dir/out"); $i++) {
+        usleep(50000);
+        clearstatcache();
+    }
+    $out = is_file("$dir/out") ? trim((string)file_get_contents("$dir/out")) : '';
+    array_map('unlink', glob("$dir/*") ?: []);
+    rmdir($dir);
+
+    return $out;
+};
+$saved = ['PARAM_func' => 'webdomain.edit', 'PARAM_sok' => 'ok', 'PARAM_owner' => 'alice', 'PARAM_name' => 'one.test', 'HTTP_USER_AGENT' => 'Mozilla/5.0'];
+check('event: a saved website', $event($saved) === 'site alice one.test');
+check('event: only opened, or the plugin itself', $event(['PARAM_sok' => ''] + $saved) === '' && $event(['HTTP_USER_AGENT' => PanelApi::AGENT] + $saved) === '');
 check('add a certificate', $allowed('add', ['crtname' => 'ais-one.test-0123456789ab', 'crt' => $pem, 'key' => $key]));
 check('an international website name', $allowed('site', ['elid' => 'müller.test']));
 foreach ([
