@@ -24,6 +24,8 @@ use SslPlugin\Update\UpdateException;
  */
 final class Updater
 {
+    private readonly \Closure $log;
+
     public const SOURCE  = 'https://ggssl.com/cdn/releases/ispmanager-unified/';
     public const PRODUCT = 'autoinstallssl-ispmanager';
     public const NEEDED  = ['VERSION', 'scripts/install.sh', 'core/src/Autoload.php', 'bin/gate.php', 'bin/update.php'];
@@ -35,6 +37,7 @@ final class Updater
      * @param \Closure(string,string):bool $download saves an https address to a file, false when it cannot
      * @param \Closure(string[]):array{0:int,1:string} $run runs a command (no shell) -> exit code, output
      * @param string[] $trustedKeys
+     * @param ?\Closure(string):void $log tests
      */
     public function __construct(
         private readonly \Closure $fetch,
@@ -45,7 +48,9 @@ final class Updater
         private readonly string $dir = Plugin::DIR,
         private readonly string $work = self::WORK,
         private readonly string $stateFile = self::STATE,
+        ?\Closure $log = null,
     ) {
+        $this->log = $log ?? Plugin::log(...);
     }
 
     /** @return array<string,mixed> last check, newest release, last install, a running update, the kept version */
@@ -383,7 +388,7 @@ final class Updater
         $result = ['ok' => $ok, 'message' => $message, 'from' => $from, 'to' => $to];
         if ($record) {
             $this->remember(['last' => $result + ['at' => $now, 'changed' => $changed]]);
-            Plugin::log('update: ' . $message);
+            ($this->log)('update: ' . $message);
         }
 
         return $result;

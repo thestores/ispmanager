@@ -344,6 +344,7 @@ if (function_exists('sodium_crypto_sign_keypair') && is_executable('/bin/bash'))
         $live,
         $temp . '/work',
         $live . '/data/update.json',
+        static fn (): bool => true,
     );
     check('the same version is no update', !$updater->check()['available'] && !$updater->install()['ok']);
     $publish('4.1.0');
