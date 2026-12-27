@@ -39,7 +39,7 @@ $button = function (string $do, string $label, string $class = '') use ($e, $gua
 <?php endif; ?>
 
 <div class="sp-card">
-    <div class="sp-card__head"><h2 class="sp-subtitle"><?= $state['available'] ? 'Version ' . $e((string)$state['latest']) . ' is available' : 'You have the newest version' ?></h2></div>
+    <div class="sp-card__head"><h2 class="sp-subtitle"><?= $state['available'] ? 'Version ' . $e((string)$state['latest']) . ' is available' : (($state['check_error'] ?? '') !== '' || (int)($state['checked_at'] ?? 0) === 0 ? 'Not known whether there is a newer version' : 'You have the newest version') ?></h2></div>
     <div class="sp-card__body sp-stack">
 <?php if ($state['available'] && ($state['notes'] ?? '') !== ''): ?>
         <pre class="sp-pre"><?= $e((string)$state['notes']) ?></pre>

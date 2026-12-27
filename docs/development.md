@@ -12,11 +12,23 @@ commit; `tools/build.sh` puts it together with this repository's adapter (`lib/I
    list of sessions must still name the same account and level.
 3. A customer's page is made by `bin/user.php` running **as that customer** (`Worker`). It holds no panel session. It
    asks root over a pipe, and `Rights` answers only the calls on its short list, for that customer.
-4. An administrator's or reseller's overview is made by `bin/overview.php` running as nobody, from rows root chose.
+4. The overview of a reseller, or of an administrator other than root (level 29), is made by `bin/overview.php` running
+   as nobody, from rows root chose. Root's own pages (level 30, `AdminApp`) are made by root.
 5. Root puts the frame and the headers around the result (`Page`). The content is not trusted: scripts need a random
    mark, and forms can only go to this page.
 
+## Background work
+
+- `bin/scheduler.php` (cron, root) starts `bin/job.php` for each customer, as that customer.
+- ISPmanager calls `addon/autoinstallssl_event` (`scripts/event.sh`) after a website or account was changed. It starts
+  `bin/event.php` in the background, which puts the customer into `Queue`; the scheduler does the work ten seconds later.
+- `bin/update.php` (cron, daily, or the Updates page) is the signed self-update. A version is installed by its own
+  `scripts/install.sh`; the version before is kept in `/var/lib/autoinstallssl-update/backup`.
+
 ## Things to know about ISPmanager
+
+- Events also arrive when a form is only opened: only `PARAM_sok=ok` is a real save. `PARAM_owner` and `PARAM_name`
+  say whose website it was, also when an administrator saved it. The plugin's own installs carry `ais_own=1`.
 
 - A website has one certificate; the customer's certificate list keeps the earlier ones. The plugin's own entries are
   named `ais-...`, and only those are ever deleted.
@@ -26,3 +38,11 @@ commit; `tools/build.sh` puts it together with this repository's adapter (`lib/I
 ## Checks
 
 `tools/qa.sh [core|lint|unit|install|all]` runs on a development server named in `tools/qa.env` (not in git).
+
+`tests/manual/walk-enroll.sh` and `walk-pages.sh` walk through the real pages on that server.
+
+## Release
+
+1. Set `VERSION`, add the entry to `release_notes.txt`, commit.
+2. `node tools/package.js` makes `dist/<version>/autoinstallssl-ispmanager.tar.gz`.
+3. `node tools/release.js <version>` signs it (the release manager's key).

@@ -1,5 +1,12 @@
 AutoInstall SSL for ISPmanager
 
+4.0.0-dev.2 (2026-12-27) - complete plugin, second development version
+- The plugin reacts when a website is saved or removed in ISPmanager, instead of waiting for the daily check
+- Administrator page: settings, branding with logo, TheSSLStore API credentials, log, diagnostics file, "Check all customers now"
+- Signed updates: shown on the Updates page or installed automatically, with one step back
+- Administrators other than root see all customers, read only; settings and updates belong to root
+- Renewal with a new token and replacement of a certificate use the same pages as the other panels' plugins
+
 4.0.0-dev.1 (2026-12-27) - first development version
 - Menu entry and page in ISPmanager 6 for customers, resellers and the administrator
 - Customers: add a certificate token, validation by file or DNS record, installation on the website
