@@ -58,7 +58,7 @@ try {
         $files,
         $client,
         new Enroller($client, $files, $keys),
-        new Prover($client, $files, $domains, $panel->proofFiles(), $panel->proofZones(), null, $config),
+        new Prover($client, $files, $domains, $panel->proofFiles(), $panel->proofZones(), null, $config, Prover::systemLookup()),
         new Installer($client, $files, $keys, $domains, $panel->sites()),
         $keys,
         new Reissuer($client, $files, $keys),
