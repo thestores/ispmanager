@@ -231,7 +231,7 @@ $zones->remove('one.test', '_abc.one.test', 'TXT', 'proof=1');
 check('a record is removed by its own key', end($panel->log) === ['record_delete', ['plid' => 'one.test', 'elid' => '_abc.one.test. TXT  proof=1']]);
 
 // ---------------------------------------------------------------- the background run
-$ran = [];
+$ran = $lines = [];
 mkdir($temp . '/home/alice/.sslplugin', 0700, true);
 mkdir($temp . '/home/bob/.sslplugin', 0700, true);
 mkdir($temp . '/home/carol', 0700, true);
@@ -243,12 +243,15 @@ $scheduler = new Scheduler($temp, static function (string $user) use (&$ran): ar
     return ['status' => 'done', 'out' => '{"ran":true,"certificates":[{"name":"one.test","stage":"issued","installed":true}]}', 'err' => '', 'code' => 0];
 }, static function () use (&$users): ?array {
     return $users;
-}, static fn (string $user): string => $temp . '/home/' . $user);
+}, static fn (string $user): string => $temp . '/home/' . $user, static function (string $line) use (&$lines): void {
+    $lines[] = $line;
+});
 file_put_contents($temp . '/index.json', json_encode(['accounts' => ['gone' => [['name' => 'x.test']], 'bob' => [['name' => 'b.test', 'stage' => 'issued']]]]));
 check('a run', $scheduler->run(false) && $ran === ['alice']);
 $index = json_decode(file_get_contents($temp . '/index.json'), true)['accounts'];
 check('removed accounts leave, switched-off ones keep their rows', array_keys($index) === ['alice', 'bob']);
 $users = null;
+check('what a run did is in the log', in_array('customer alice: 1 certificate(s) checked', $lines, true));
 check('the panel does not answer: nothing is forgotten', !$scheduler->run(false) && json_decode(file_get_contents($temp . '/index.json'), true)['accounts'] === $index);
 
 // ---------------------------------------------------------------- the frame around a page

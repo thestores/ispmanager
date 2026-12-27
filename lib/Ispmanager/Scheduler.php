@@ -21,15 +21,18 @@ final class Scheduler
     private readonly \Closure $job;
     private readonly \Closure $users;
     private readonly \Closure $home;
+    private readonly \Closure $log;
 
     /**
      * @param \Closure(string,string[],float):array{status:string,out:string,err:string,code:int}|null $job tests
      * @param \Closure():(array<string,array{owner:string,active:bool}>|null)|null $users tests
      * @param \Closure(string):string|null $home tests: the account's home, '' when it has none
+     * @param \Closure(string,string=):void|null $log tests
      */
-    public function __construct(private readonly string $data = Plugin::DATA, ?\Closure $job = null, ?\Closure $users = null, ?\Closure $home = null)
+    public function __construct(private readonly string $data = Plugin::DATA, ?\Closure $job = null, ?\Closure $users = null, ?\Closure $home = null, ?\Closure $log = null)
     {
         $this->job   = $job ?? static fn (string $user, array $args, float $deadline): array => Worker::run($user, array_merge(Plugin::php('job.php'), $args), ['SSLPLUGIN_LANGUAGE' => Mgr::language($user)], '', $deadline, (new Rights($user))->answer(...));
+        $this->log   = $log ?? Plugin::log(...);
         $this->users = $users ?? Mgr::users(...);
         $this->home  = $home ?? static function (string $user): string {
             $account = posix_getpwnam($user);
@@ -48,7 +51,7 @@ final class Scheduler
         try {
             $users = ($this->users)();
             if ($users === null) {
-                Plugin::log('scheduler: ISPmanager did not list its accounts, the next run tries again', 'error');
+                ($this->log)('scheduler: ISPmanager did not list its accounts, the next run tries again', 'error');
 
                 return false;
             }
@@ -73,7 +76,7 @@ final class Scheduler
                     continue;
                 }
                 if (microtime(true) >= $end) {
-                    Plugin::log('scheduler: the run was cut short, the rest goes first next time');
+                    ($this->log)('scheduler: the run was cut short, the rest goes first next time');
                     break;
                 }
                 $turns[$user] = time();
@@ -96,12 +99,12 @@ final class Scheduler
         $result = ($this->job)($user, array_merge(['run'], $sites ? ['--sites'] : []), $deadline);
         $report = $result['status'] === 'done' ? json_decode($result['out'], true) : null;
         if (!is_array($report)) {
-            Plugin::log('customer ' . $user . ': no usable report (' . $result['status'] . ')' . (trim($result['err']) !== '' ? ': ' . substr(trim($result['err']), 0, 300) : ''), 'error');
+            ($this->log)('customer ' . $user . ': no usable report (' . $result['status'] . ')' . (trim($result['err']) !== '' ? ': ' . substr(trim($result['err']), 0, 300) : ''), 'error');
 
             return; // the rows of the last good run stay
         }
         if (trim($result['err']) !== '') {
-            Plugin::log('customer ' . $user . ': ' . substr(trim($result['err']), 0, 300), 'error');
+            ($this->log)('customer ' . $user . ': ' . substr(trim($result['err']), 0, 300), 'error');
         }
         $rows = Index::clean($report);
         if ($rows === []) {
@@ -110,7 +113,7 @@ final class Scheduler
             $accounts[$user] = $rows;
         }
         if (!empty($report['ran'])) {
-            Plugin::log('customer ' . $user . ': ' . count($rows) . ' certificate(s) checked');
+            ($this->log)('customer ' . $user . ': ' . count($rows) . ' certificate(s) checked');
         }
     }
 }

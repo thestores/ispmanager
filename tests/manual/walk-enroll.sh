@@ -1,6 +1,6 @@
 #!/bin/bash
 # Manual check, run on the ISPmanager dev server (sudo): adds a token and places the order through the real page, as a
-# browser would.   [PROOF=dns] [RECORD=id] walk-enroll.sh USER DOMAIN < token        The token is never printed.
+# browser would.   [PROOF=dns] [KEYTYPE=ecdsa-prime256v1] [RECORD=id] [VIEW=1] walk-enroll.sh USER DOMAIN < token        The token is never printed.
 set -uo pipefail
 U="$1"; DOMAIN="$2"; TOK="$(cat)"
 B="https://$(cat /usr/local/autoinstallssl/data/panel-address)"; P="$B/mancgi/autoinstallssl"
@@ -19,6 +19,8 @@ if [ -z "$ID" ]; then
   echo "== add"; get "$P?page=add"; send --data-urlencode "sp_form=$(field)" --data-urlencode "token=$TOK" "$P?page=add"
   ID=$(grep -o 'page=configure&amp;id=[0-9a-f]\{16\}' "$O" | head -1 | grep -o '[0-9a-f]\{16\}$')
   echo "record ${ID:-NONE}"; [ -z "$ID" ] && { txt 900; exit 1; }
+fi
+if [ -z "${VIEW:-}" ]; then
   echo "== configure"; get "$P?page=configure&id=$ID"
   echo "domains offered: $(grep -o 'name="domain" value="[^"]*"' "$O" | cut -d'"' -f4 | tr '\n' ' ')"
   send --data-urlencode "sp_form=$(field)" --data-urlencode "domain=$DOMAIN" -d proof="${PROOF:-auto}" -d first_name=Test -d last_name=Sandbox --data-urlencode "email=test@example.com" --data-urlencode "phone=+37100000000" -d key_type="${KEYTYPE:-rsa-2048}" "$P?page=configure&id=$ID"; txt 900
