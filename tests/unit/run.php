@@ -131,6 +131,9 @@ $cookie = $gate->enter($gate->ticket($a, 'alice', '1.1.1.1'), '1.1.1.1');
 unset($signedIn[$a]);
 check('signing out closes the page', $gate->visitor($cookie) === null);
 check('the panel session is read from the cookies', Gate::panelSession('a=1; ispmgrses5=' . $a . '; b=2') === $a && Gate::panelSession('xispmgrses5=' . $a) === '' && Gate::panelSession("ispmgrses5=$a\nx") === '');
+[$command, $env] = \SslPlugin\Ispmanager\Mgr::command('session.newkey', ['username' => 'alice'], 20, ['key' => 'one-time-secret']);
+check('a one-time key is never on a command line', !str_contains(implode(' ', $command), 'one-time-secret') && in_array('key=$AIS_VALUE_0', $command, true) && $env['AIS_VALUE_0'] === 'one-time-secret');
+check('control characters are never handed to the panel', \SslPlugin\Ispmanager\Mgr::command('x', ['a' => "b\nc"], 20, []) === null && \SslPlugin\Ispmanager\Mgr::command('x', [], 20, ['a' => "b\0"]) === null);
 check('panel address', PanelApi::validAddress('192.0.2.10:1500') && PanelApi::validAddress('[2001:db8::1]:1500') && !PanelApi::validAddress('evil.example:1500') && !PanelApi::validAddress('1.2.3.4:1500/x') && !PanelApi::validAddress('999.2.3.4:1500'));
 
 // ---------------------------------------------------------------- what a customer's process may ask

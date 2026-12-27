@@ -1,7 +1,8 @@
 #!/bin/bash
 # Manual check, run on the ISPmanager dev server (sudo): adds a token and places the order through the real page, as a
-# browser would.   [PROOF=dns] [KEYTYPE=ecdsa-prime256v1] [RECORD=id] [VIEW=1] walk-enroll.sh USER DOMAIN < token        The token is never printed.
+# browser would.   [PROOF=dns] [MORE='NAME *.NAME'] [WWW=1] [ANYWAY=1] [KEYTYPE=ecdsa-prime256v1] [RECORD=id] [VIEW=1] walk-enroll.sh USER DOMAIN < token        The token is never printed.
 set -uo pipefail
+EXTRA=(); for n in ${MORE:-}; do EXTRA+=(--data-urlencode "more[]=$n"); done; [ -n "${WWW:-}" ] && EXTRA+=(-d www=1); [ -n "${ANYWAY:-}" ] && EXTRA+=(-d anyway=1)
 U="$1"; DOMAIN="$2"; TOK="$(cat)"
 B="https://$(cat /usr/local/autoinstallssl/data/panel-address)"; P="$B/mancgi/autoinstallssl"
 O="$(mktemp)"; trap 'rm -f "$O"' EXIT
@@ -23,7 +24,7 @@ fi
 if [ -z "${VIEW:-}" ]; then
   echo "== configure"; get "$P?page=configure&id=$ID"
   echo "domains offered: $(grep -o 'name="domain" value="[^"]*"' "$O" | cut -d'"' -f4 | tr '\n' ' ')"
-  send --data-urlencode "sp_form=$(field)" --data-urlencode "domain=$DOMAIN" -d proof="${PROOF:-auto}" -d first_name=Test -d last_name=Sandbox --data-urlencode "email=test@example.com" --data-urlencode "phone=+37100000000" -d key_type="${KEYTYPE:-rsa-2048}" "$P?page=configure&id=$ID"; txt 900
+  send --data-urlencode "sp_form=$(field)" --data-urlencode "domain=$DOMAIN" -d proof="${PROOF:-auto}" -d first_name=Test -d last_name=Sandbox --data-urlencode "email=test@example.com" --data-urlencode "phone=+37100000000" -d key_type="${KEYTYPE:-rsa-2048}" "${EXTRA[@]}" "$P?page=configure&id=$ID"; txt 900
 fi
 echo "== view"; get "$P?page=view&id=$ID"; txt 900
 echo "RECORD=$ID"

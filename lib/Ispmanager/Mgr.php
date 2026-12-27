@@ -5,25 +5,25 @@ declare(strict_types=1);
 namespace SslPlugin\Ispmanager;
 
 /**
- * Root's own questions to ISPmanager through its command line tool. Never used with anything secret: other users of
- * the server can read the arguments of a running command (keys and customers' calls go through PanelApi).
+ * Root's own questions to ISPmanager through its command line tool. Other users of the server can read the arguments of
+ * a running command, so a secret value goes in $secret (handed over in the environment, which only root can read);
+ * private keys and customers' calls go through PanelApi.
  */
 final class Mgr
 {
     /**
      * @param array<string,string> $params
+     * @param array<string,string> $secret params that must not be seen on the command line
      * @return array<mixed>|null the panel's answer, null when it refused or did not answer
      */
-    public static function call(string $function, array $params = [], int $timeout = 20): ?array
+    public static function call(string $function, array $params = [], int $timeout = 20, array $secret = []): ?array
     {
-        $command = ['/usr/bin/timeout', (string)$timeout, Plugin::MGRCTL, '-m', 'ispmgr', '-o', 'JSONdata', $function];
-        foreach ($params as $name => $value) {
-            if (preg_match('/[\x00-\x1f]/', $name . $value) === 1) {
-                return null;
-            }
-            $command[] = $name . '=' . $value;
+        $start = self::command($function, $params, $timeout, $secret);
+        if ($start === null) {
+            return null;
         }
-        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, '/', ['PATH' => '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG' => 'C']);
+        [$command, $env] = $start;
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, '/', $env);
         if (!is_resource($process)) {
             return null;
         }
@@ -38,6 +38,32 @@ final class Mgr
         $data = json_decode($out, true);
 
         return is_array($data) && !isset($data['error']) ? $data : null;
+    }
+
+    /**
+     * @param array<string,string> $params
+     * @param array<string,string> $secret
+     * @return array{0:string[],1:array<string,string>}|null the command and its environment, null for a value that cannot be handed over
+     */
+    public static function command(string $function, array $params, int $timeout, array $secret): ?array
+    {
+        $command = ['/usr/bin/timeout', (string)$timeout, Plugin::MGRCTL, '-m', 'ispmgr', '-o', 'JSONdata'];
+        $env     = ['PATH' => '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG' => 'C'];
+        foreach ($params + $secret as $name => $value) {
+            if (preg_match('/[\x00-\x1f]/', $name . $value) === 1) {
+                return null;
+            }
+        }
+        foreach (array_keys($secret) as $n => $name) {
+            $env['AIS_VALUE_' . $n] = $secret[$name];
+            array_push($command, '-e', $name . '=$AIS_VALUE_' . $n);
+        }
+        $command[] = $function;
+        foreach ($params as $name => $value) {
+            $command[] = $name . '=' . $value;
+        }
+
+        return [$command, $env];
     }
 
     /**

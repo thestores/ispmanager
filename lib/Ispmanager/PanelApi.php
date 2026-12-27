@@ -76,8 +76,8 @@ final class PanelApi
             }
         }
         $key = bin2hex(random_bytes(24));
-        // the key is of no use to somebody who reads it here: it works once and is used up in the next line
-        if (Mgr::call('session.newkey', ['username' => $this->user, 'key' => $key]) === null) {
+        // never as an argument: another user of the server could read it there and use it before the next line does
+        if (Mgr::call('session.newkey', ['username' => $this->user], 20, ['key' => $key]) === null) {
             return '';
         }
         $answer = $this->post(['func' => 'auth', 'username' => $this->user, 'key' => $key, 'out' => 'json']);
