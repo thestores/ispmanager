@@ -9,6 +9,7 @@ declare(strict_types=1);
 return [
     'ISPmanager could not add the DNS record.' => 'ISPmanager n\'a pas pu ajouter l\'enregistrement DNS.',
     'ISPmanager could not be reached on this server.' => 'ISPmanager est injoignable sur ce serveur.',
+    'ISPmanager did not make the change. Its licence may not be active: please ask your hosting provider.' => 'ISPmanager n\'a pas effectué la modification. Sa licence n\'est peut-être pas active : contactez votre hébergeur.',
     'ISPmanager refused the request without a reason.' => 'ISPmanager a refusé la demande sans en donner la raison.',
     'ISPmanager refused the request: {reason}.' => 'ISPmanager a refusé la demande : {reason}.',
     'The folder for private keys could not be created in your home directory.' => 'Le dossier des clés privées n\'a pas pu être créé dans votre répertoire personnel.',

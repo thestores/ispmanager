@@ -43,9 +43,9 @@ final class Channel implements Broker, Calls
             $why = (string)($answer['error'] ?? '');
             throw new ApiException(in_array($why, ['', 'refused', 'not allowed'], true)
                 ? \SslPlugin\I18n\Lang::t('ISPmanager refused the request without a reason.')
-                : (in_array($why, ['no session', 'no answer'], true)
+                : ($why === PanelApi::NOT_DONE ? \SslPlugin\I18n\Lang::t('ISPmanager did not make the change. Its licence may not be active: please ask your hosting provider.') : (in_array($why, ['no session', 'no answer'], true)
                     ? \SslPlugin\I18n\Lang::t('ISPmanager could not be reached on this server.')
-                    : \SslPlugin\I18n\Lang::t('ISPmanager refused the request: {reason}.', ['reason' => rtrim($why, '.')])));
+                    : \SslPlugin\I18n\Lang::t('ISPmanager refused the request: {reason}.', ['reason' => rtrim($why, '.')]))));
         }
 
         return is_array($answer['data'] ?? null) ? $answer['data'] : [];

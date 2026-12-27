@@ -16,6 +16,7 @@ final class PanelApi
 {
     /** the panel hands it to its event (scripts/event.sh), which then knows the change was the plugin's own; it drops unknown fields */
     public const AGENT = 'AutoInstallSSL-plugin';
+    public const NOT_DONE = 'not done';
     private const KEEP = 1800; // the panel ends an idle session after an hour by default
 
     private readonly string $folder;
@@ -45,7 +46,7 @@ final class PanelApi
             }
             $error = $write ? ($answer['doc']['error'] ?? null) : ($answer['error'] ?? null);
             if ($error === null) {
-                return ['ok' => true, 'data' => $write ? [] : $answer];
+                return $write && !self::done($function, $answer) ? ['ok' => false, 'error' => self::NOT_DONE] : ['ok' => true, 'data' => $write ? [] : $answer];
             }
             // a session the panel ended (restart, settings changed) is refused before anything is done
             $code   = (string)(is_array($error) ? ($error['$type'] ?? $error['code'] ?? '') : '');
@@ -94,6 +95,17 @@ final class PanelApi
     }
 
     /** @param array<string,string> $fields @return array<mixed>|null */
+    /**
+     * Whether the panel really did what was asked. Its answer names the function it ran. A panel without an active
+     * licence answers 200 with an empty document, or names its licence page, and changes nothing.
+     *
+     * @param array<mixed> $answer
+     */
+    public static function done(string $function, array $answer): bool
+    {
+        return is_array($answer['doc'] ?? null) && ($answer['doc']['$func'] ?? '') === $function;
+    }
+
     private function post(array $fields): ?array
     {
         $address = self::address();

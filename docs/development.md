@@ -34,6 +34,9 @@ commit; `tools/build.sh` puts it together with this repository's adapter (`lib/I
 - A website has one certificate; the customer's certificate list keeps the earlier ones. The plugin's own entries are
   named `ais-...`, and only those are ever deleted.
 - Scripts in `cgi/` always answer 200: `Status` and `Location` are ignored, so a redirect is done by the page.
+- Without an active licence a save by a customer answers 200 with an empty document and changes nothing; lists and
+  `mgrctl` still work. `PanelApi::done` checks that the answer names the function.
+- `mgrctl -e 'name=$VAR'` reads a value from the environment. Secrets go that way: arguments are visible to every user.
 - Changing an account's settings ends its sessions; `PanelApi` signs in again.
 
 ## Checks
