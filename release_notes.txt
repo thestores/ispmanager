@@ -1,5 +1,9 @@
 AutoInstall SSL for ISPmanager
 
+4.0.0-dev.3 (2026-12-27) - security fix
+- The one-time key the plugin uses to sign in to ISPmanager for a customer is no longer visible to other users of the server
+- Tested on Ubuntu 24.04 and Debian 12 with file, DNS and e-mail validation
+
 4.0.0-dev.2 (2026-12-27) - complete plugin, second development version
 - The plugin reacts when a website is saved or removed in ISPmanager, instead of waiting for the daily check
 - Administrator page: settings, branding with logo, TheSSLStore API credentials, log, diagnostics file, "Check all customers now"

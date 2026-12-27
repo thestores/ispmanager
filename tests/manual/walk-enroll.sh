@@ -6,7 +6,7 @@ EXTRA=(); for n in ${MORE:-}; do EXTRA+=(--data-urlencode "more[]=$n"); done; [ 
 U="$1"; DOMAIN="$2"; TOK="$(cat)"
 B="https://$(cat /usr/local/autoinstallssl/data/panel-address)"; P="$B/mancgi/autoinstallssl"
 O="$(mktemp)"; trap 'rm -f "$O"' EXIT
-K=$(openssl rand -hex 16); sudo /usr/local/mgr5/sbin/mgrctl -m ispmgr session.newkey username="$U" key="$K" >/dev/null
+export K=$(openssl rand -hex 16); sudo --preserve-env=K /usr/local/mgr5/sbin/mgrctl -m ispmgr -e 'key=$K' session.newkey username="$U" >/dev/null
 S=$(curl -sk -d "func=auth&username=$U&key=$K&out=json" "$B/ispmgr" | python3 -c 'import json,sys; print(json.load(sys.stdin)["doc"]["auth"]["$id"])')
 T=$(curl -sk -H "Cookie: ispmgrses5=$S" "$B/ispmgr?func=autoinstallssl&out=xml&auth=$S" | grep -o '<page>[^<]*' | cut -c7-)
 CK=$(curl -sk -D - -o /dev/null "$B$T" | tr -d '\r' | sed -n 's/^Set-Cookie: \(autoinstallssl=[^;]*\).*/\1/ip')
