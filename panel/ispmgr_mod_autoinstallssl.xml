@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AutoInstall SSL for ISPmanager: the menu entry, and the page that shows the plugin in a frame -->
+<mgrdata>
+  <handler name="autoinstallssl" type="xml">
+    <func name="autoinstallssl"/>
+  </handler>
+  <metadata name="autoinstallssl" type="form" level="user+">
+    <form>
+      <field name="page" fullwidth="yes"><frame name="page" fullheight="yes" keepalive="yes"/></field>
+      <buttons/>
+    </form>
+  </metadata>
+  <mainmenu level="admin+">
+    <node name="ssl_control"><node name="autoinstallssl" icon="m-sslcert" favorite="yes" always_exists="yes"/></node>
+  </mainmenu>
+  <mainmenu level="reseller">
+    <modernmenu><node name="noname_main" type="noname"><node name="autoinstallssl" icon="m-sslcert" always_exists="yes"/></node></modernmenu>
+  </mainmenu>
+  <mainmenu level="user">
+    <modernmenu><node name="noname_main" type="noname"><node name="autoinstallssl" icon="m-sslcert" always_exists="yes"/></node></modernmenu>
+  </mainmenu>
+  <lang name="en">
+    <messages name="desktop">
+      <msg name="menu_autoinstallssl">AutoInstall SSL</msg>
+      <msg name="modernmenu_autoinstallssl">AutoInstall SSL</msg>
+    </messages>
+    <messages name="autoinstallssl">
+      <msg name="title">AutoInstall SSL</msg>
+      <msg name="page"> </msg>
+    </messages>
+  </lang>
+</mgrdata>

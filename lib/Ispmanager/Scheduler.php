@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SslPlugin\Ispmanager;
+
+use SslPlugin\Worker\Index;
+
+/**
+ * Root's background run (cron, every five minutes): starts one job per customer who uses the plugin, as that customer,
+ * and keeps what the jobs report for the administrators' and resellers' overview.
+ *
+ * One run at a time. A run starts no new job after CYCLE seconds; whoever ran longest ago goes first, so a customer
+ * whose job hangs delays the others by one run at most.
+ */
+final class Scheduler
+{
+    public const TIMEOUT = 280;
+    public const CYCLE   = 255;
+
+    private readonly \Closure $job;
+    private readonly \Closure $users;
+    private readonly \Closure $home;
+
+    /**
+     * @param \Closure(string,string[],float):array{status:string,out:string,err:string,code:int}|null $job tests
+     * @param \Closure():(array<string,array{owner:string,active:bool}>|null)|null $users tests
+     * @param \Closure(string):string|null $home tests: the account's home, '' when it has none
+     */
+    public function __construct(private readonly string $data = Plugin::DATA, ?\Closure $job = null, ?\Closure $users = null, ?\Closure $home = null)
+    {
+        $this->job   = $job ?? static fn (string $user, array $args, float $deadline): array => Worker::run($user, array_merge(Plugin::php('job.php'), $args), ['SSLPLUGIN_LANGUAGE' => Mgr::language($user)], '', $deadline, (new Rights($user))->answer(...));
+        $this->users = $users ?? Mgr::users(...);
+        $this->home  = $home ?? static function (string $user): string {
+            $account = posix_getpwnam($user);
+
+            return $account === false || $account['uid'] === 0 ? '' : $account['dir'];
+        };
+    }
+
+    /** @return bool false when another run is going on or the panel did not list its accounts */
+    public function run(bool $sites, string $only = ''): bool
+    {
+        $lock = @fopen($this->data . '/scheduler.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return false;
+        }
+        try {
+            $users = ($this->users)();
+            if ($users === null) {
+                Plugin::log('scheduler: ISPmanager did not list its accounts, the next run tries again', 'error');
+
+                return false;
+            }
+            $known    = (new JsonFile($this->data . '/index.json'))->read();
+            $accounts = is_array($known['accounts'] ?? null) ? $known['accounts'] : [];
+            $file     = new JsonFile($this->data . '/turns.json');
+            $turns    = array_map('intval', $file->read());
+            // an account that was removed leaves the overview; one that is switched off keeps its rows
+            $accounts = array_intersect_key($accounts, $users);
+            $turns    = array_intersect_key($turns, $users);
+            $names    = array_map('strval', array_keys($users));
+            usort($names, static fn (string $a, string $b): int => [$turns[$a] ?? 0, $a] <=> [$turns[$b] ?? 0, $b]);
+            $end = microtime(true) + self::CYCLE;
+            foreach ($names as $user) {
+                if (!$users[$user]['active'] || ($only !== '' && $user !== $only)) {
+                    continue;
+                }
+                $home = ($this->home)($user);
+                // no folder of the plugin in the home: nothing to do (is_dir only looks, root opens nothing in there)
+                if ($home === '' || !is_dir($home . '/.sslplugin')) {
+                    unset($accounts[$user]);
+                    continue;
+                }
+                if (microtime(true) >= $end) {
+                    Plugin::log('scheduler: the run was cut short, the rest goes first next time');
+                    break;
+                }
+                $turns[$user] = time();
+                $this->runUser($user, $sites, min($end, microtime(true) + self::TIMEOUT), $accounts);
+            }
+            $file->write($turns);
+            ksort($accounts);
+            Index::write($accounts, $this->data . '/index.json');
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+
+        return true;
+    }
+
+    /** @param array<string,mixed> $accounts changed in place */
+    private function runUser(string $user, bool $sites, float $deadline, array &$accounts): void
+    {
+        $result = ($this->job)($user, array_merge(['run'], $sites ? ['--sites'] : []), $deadline);
+        $report = $result['status'] === 'done' ? json_decode($result['out'], true) : null;
+        if (!is_array($report)) {
+            Plugin::log('customer ' . $user . ': no usable report (' . $result['status'] . ')' . (trim($result['err']) !== '' ? ': ' . substr(trim($result['err']), 0, 300) : ''), 'error');
+
+            return; // the rows of the last good run stay
+        }
+        if (trim($result['err']) !== '') {
+            Plugin::log('customer ' . $user . ': ' . substr(trim($result['err']), 0, 300), 'error');
+        }
+        $rows = Index::clean($report);
+        if ($rows === []) {
+            unset($accounts[$user]);
+        } else {
+            $accounts[$user] = $rows;
+        }
+        if (!empty($report['ran'])) {
+            Plugin::log('customer ' . $user . ': ' . count($rows) . ' certificate(s) checked');
+        }
+    }
+}

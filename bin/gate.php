@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * /mancgi/autoinstallssl. ISPmanager starts this as ROOT for anybody who asks and checks no sign-in, so nothing
+ * happens here before Gate has named the visitor. A customer's page is then made by bin/user.php running as that
+ * customer; the overview of an administrator or reseller by bin/overview.php running as nobody. Root itself only
+ * checks, answers the short list of questions in Rights, and puts the frame around the result.
+ */
+
+use SslPlugin\Config;
+use SslPlugin\I18n\Lang;
+use SslPlugin\Ispmanager\Accounts;
+use SslPlugin\Ispmanager\Gate;
+use SslPlugin\Ispmanager\Page;
+use SslPlugin\Ispmanager\Plugin;
+use SslPlugin\Ispmanager\Rights;
+use SslPlugin\Ispmanager\Worker;
+
+const MAX_POST = 262144;
+
+if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) {
+    exit(1);
+}
+umask(077);
+require dirname(__DIR__) . '/core/src/Autoload.php';
+Plugin::boot();
+$env    = static fn (string $name): string => (string)getenv($name);
+$host   = $env('HTTP_HOST');
+$closed = static fn (): string => Page::notice('Please open AutoInstall SSL from the menu', 'Your sign-in could not be confirmed, or it has ended. Open AutoInstall SSL from the ISPmanager menu again.', $host);
+
+try {
+    parse_str($env('QUERY_STRING'), $query);
+    $gate = new Gate();
+    if (isset($query['t'])) {
+        $cookie = $env('REQUEST_METHOD') === 'GET' ? $gate->enter(is_string($query['t']) ? $query['t'] : '', $env('REMOTE_ADDR')) : '';
+        echo $cookie === '' ? $closed() : Page::goTo(Plugin::PAGE, $host, $cookie);
+        exit(0);
+    }
+    $visitor = $gate->visitor(Gate::cookie($env('HTTP_COOKIE')));
+    if ($visitor === null) {
+        echo $closed();
+        exit(0);
+    }
+    Plugin::boot($visitor['language']);
+    $method = $env('REQUEST_METHOD') === 'POST' ? 'POST' : 'GET';
+    $post   = [];
+    if ($method === 'POST') {
+        // our own forms only: the browser says where a form comes from (and each form carries its own mark, FormGuard)
+        $site   = $env('HTTP_SEC_FETCH_SITE');
+        $origin = $env('HTTP_ORIGIN');
+        $length = $env('CONTENT_LENGTH');
+        if (($site !== '' && $site !== 'same-origin') || ($origin !== '' && $origin !== 'https://' . $host) || !ctype_digit($length) || (int)$length > MAX_POST
+            || !str_starts_with(strtolower($env('CONTENT_TYPE')), 'application/x-www-form-urlencoded')) {
+            echo Page::notice('Nothing was changed', 'This form cannot be accepted. Open the page again and repeat the step.', $host);
+            exit(0);
+        }
+        $raw = '';
+        while (strlen($raw) < (int)$length && !feof(STDIN)) {
+            $raw .= (string)fread(STDIN, (int)$length - strlen($raw));
+        }
+        parse_str($raw, $post);
+    }
+
+    $request = ['method' => $method, 'query' => $query, 'post' => $post, 'secret' => $visitor['secret'], 'user' => $visitor['user'], 'language' => $visitor['language']];
+    $wide    = $visitor['level'] > Plugin::LEVEL_USER;
+    if (!$wide) {
+        $run = Worker::run($visitor['user'], Plugin::php('user.php'), [], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 290, (new Rights($visitor['user']))->answer(...));
+    } else {
+        $request['overview'] = Accounts::overview($visitor['level'] >= Plugin::LEVEL_ADMIN ? '' : $visitor['user']);
+        $request['admin']    = $visitor['level'] >= Plugin::LEVEL_ADMIN;
+        $request['sandbox']  = Config::load(Plugin::CONFIG)->environment()->mode() !== \SslPlugin\Gateway\Environment::PRODUCTION;
+        $run = Worker::run('nobody', Plugin::php('overview.php'), ['HOME' => '/'], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 60, null);
+    }
+    if (trim($run['err']) !== '') {
+        Plugin::log('page of ' . $visitor['user'] . ': ' . trim($run['err']), 'error');
+    }
+    $result = json_decode($run['out'], true);
+    $body   = is_array($result) && is_string($result['body'] ?? null) ? base64_decode($result['body'], true) : false;
+    $type   = is_array($result) ? ($result['type'] ?? '') : '';
+    if ($type === 'file' && is_string($body) && preg_match('/^[A-Za-z0-9*][A-Za-z0-9._*-]{0,150}$/D', (string)($result['name'] ?? '')) === 1
+        && preg_match('#^[a-z]+/[a-z0-9.+-]{1,60}$#D', (string)($result['mime'] ?? '')) === 1) {
+        echo Page::file($result['name'], $result['mime'], $body);
+    } elseif ($type === 'shown' && $method === 'POST' && preg_match('/^[A-Za-z0-9=&%._~*-]{1,2000}$/D', (string)($result['query'] ?? '')) === 1) {
+        echo Page::goTo(Plugin::PAGE . '?' . $result['query'], $host);
+    } elseif ($type === 'html' && is_string($body)) {
+        echo Page::html($body, $host, $wide);
+    } else {
+        if ($run['status'] !== 'done' || $run['err'] === '') {
+            Plugin::log('page of ' . $visitor['user'] . ': no page (' . $run['status'] . ')', 'error');
+        }
+        echo Page::notice(Lang::t('Something went wrong'), Lang::t('The page could not be shown.'), $host);
+    }
+} catch (Throwable $e) {
+    Plugin::log('page: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(), 'error');
+    echo "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\r\nThe page could not be shown.";
+}
