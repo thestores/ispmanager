@@ -75,7 +75,7 @@ function readTar(gz) {
   if ((inPackage || '').trim() !== version) fail('VERSION in the package says ' + inPackage + ', not ' + version);
 
   const notesFile = fs.readFileSync(path.join(root, 'release_notes.txt'), 'utf8').replace(/\r\n/g, '\n');
-  const entry = notesFile.split(/\n(?=\d+\.\d+\.\d+ )/).find((part) => part.startsWith(version + ' '));
+  const entry = notesFile.split(/\n(?=\d+\.\d+\.\d+(?:-[a-z0-9.]+)? \()/).find((part) => part.startsWith(version + ' '));
   if (!entry) fail('release_notes.txt has no "' + version + ' (...)" entry');
 
   const manifest = {

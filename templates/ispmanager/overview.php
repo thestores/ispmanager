@@ -2,7 +2,8 @@
 /**
  * The administrator's overview of every customer's certificates, or a reseller's of their own customers.
  * @var callable $e
- * @var bool $admin
+ * @var bool $admin  root: with settings, log and updates
+ * @var bool $all  read only, but every customer (an administrator other than root)
  * @var bool $sandbox
  * @var array<int,array<string,mixed>> $rows  account, name, names, label, tone, days, not_after, sites, problem, checked_at
  * @var array<string,int> $counts
@@ -26,7 +27,7 @@ $ago = static function (int $time): string {
 <div class="sp-head">
     <div>
         <h1 class="sp-title">Overview</h1>
-        <p class="sp-lead"><?= $admin ? 'Certificates the customers on this server manage with the plugin.' : 'Certificates your customers manage with the plugin.' ?> To add one, sign in as the customer and open AutoInstall SSL there.</p>
+        <p class="sp-lead"><?= ($all ?? $admin) ? 'Certificates the customers on this server manage with the plugin.' : 'Certificates your customers manage with the plugin.' ?> To add one, sign in as the customer and open AutoInstall SSL there.<?= !$admin && ($all ?? false) ? ' Settings and updates are on the page of the administrator root.' : '' ?></p>
     </div>
 <?php if ($admin): ?>
     <div class="sp-row">
@@ -73,7 +74,7 @@ $ago = static function (int $time): string {
 <div class="sp-card">
     <div class="sp-empty">
         <h2 class="sp-subtitle">No certificates yet</h2>
-        <p class="sp-lead"><?= $admin ? 'Nobody on this server has added a certificate yet.' : 'None of your customers has added a certificate yet.' ?> A certificate shows up here a few minutes after a customer adds a token.</p>
+        <p class="sp-lead"><?= ($all ?? $admin) ? 'Nobody on this server has added a certificate yet.' : 'None of your customers has added a certificate yet.' ?> A certificate shows up here a few minutes after a customer adds a token.</p>
     </div>
 </div>
 <?php else: ?>

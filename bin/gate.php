@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * /mancgi/autoinstallssl. ISPmanager starts this as ROOT for anybody who asks and checks no sign-in, so nothing
  * happens here before Gate has named the visitor. A customer's page is then made by bin/user.php running as that
- * customer; a reseller's overview by bin/overview.php running as nobody. Root itself only checks, answers the short
- * list of questions in Rights, and puts the frame around the result. Only the administrator's own pages (settings,
+ * customer; the overview of a reseller or a further administrator by bin/overview.php running as nobody. Root itself only checks, answers the short
+ * list of questions in Rights, and puts the frame around the result. Only root's own pages (settings,
  * log, updates: AdminApp) are made by root, from the plugin's own files.
  */
 
@@ -67,7 +67,7 @@ try {
         parse_str($raw, $post);
     }
 
-    if ($visitor['level'] >= Plugin::LEVEL_ADMIN) {
+    if ($visitor['level'] >= Plugin::LEVEL_ROOT) {
         Plugin::boot(); // these pages are in English
         $guard = new FormGuard($visitor['secret'], $visitor['user']);
         $app   = new AdminApp($guard, new View(dirname(__DIR__) . '/core/templates', ['self' => Plugin::PAGE, 'guard' => $guard]), $visitor['user']);
@@ -92,7 +92,8 @@ try {
     if (!$wide) {
         $run = Worker::run($visitor['user'], Plugin::php('user.php'), [], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 290, (new Rights($visitor['user']))->answer(...));
     } else {
-        $request['overview'] = Accounts::overview($visitor['user']);
+        $request['all']      = $visitor['level'] >= Plugin::LEVEL_ADMIN;
+        $request['overview'] = Accounts::overview($request['all'] ? '' : $visitor['user']);
         $run = Worker::run('nobody', Plugin::php('overview.php'), ['HOME' => '/'], (string)json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE), microtime(true) + 60, null);
     }
     if (trim($run['err']) !== '') {

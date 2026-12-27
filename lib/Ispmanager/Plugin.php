@@ -38,7 +38,9 @@ final class Plugin
     /** ISPmanager's account levels */
     public const LEVEL_USER     = 16;
     public const LEVEL_RESELLER = 24;
-    public const LEVEL_ADMIN    = 30;
+    /** further administrators: they see every customer, but settings and updates are root's */
+    public const LEVEL_ADMIN    = 29;
+    public const LEVEL_ROOT     = 30;
 
     public static function boot(string $language = 'en'): void
     {
