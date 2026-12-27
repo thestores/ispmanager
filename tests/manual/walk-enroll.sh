@@ -12,7 +12,7 @@ CK=$(curl -sk -D - -o /dev/null "$B$T" | tr -d '\r' | sed -n 's/^Set-Cookie: \(a
 get()  { curl -sk -m 295 -H "Cookie: $CK" -o "$O" -w '%{http_code} %{time_total}s ' "$@"; }
 # a form's answer sends the browser on to the page that was kept for one view
 send() { get "$@"; local to; to=$(grep -o 'location.replace("[^"]*")' "$O" | cut -d'"' -f2 | sed 's#\\/#/#g; s#\\u0026#\&#g'); [ -n "$to" ] && get "$B$to"; }
-txt()  { python3 -c 'import re,sys; s=open(sys.argv[1]).read(); s=re.sub(r"(?s)<(style|script)[^>]*>.*?</\1>","",s); print(re.sub(r"\s+"," ",re.sub(r"<[^>]*>"," ",s))[40:40+int(sys.argv[2])])' "$O" "${1:-600}" | sed "s/$TOK/<token>/g"; }
+txt()  { python3 -c 'import re,sys; s=open(sys.argv[1]).read(); s=re.sub(r"(?s)<(style|script)[^>]*>.*?</\1>","",s); print(re.sub(r"\s+"," ",re.sub(r"<[^>]*>"," ",s))[40:40+int(sys.argv[2])])' "$O" "${1:-600}" | sed "s/${TOK:-no-token}/<token>/g"; }
 field() { grep -o 'name="sp_form" value="[0-9a-f]*"' "$O" | grep -o '[0-9a-f]\{64\}' | head -1; }
 ID="${RECORD:-}"
 if [ -z "$ID" ]; then

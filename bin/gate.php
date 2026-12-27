@@ -28,7 +28,7 @@ require dirname(__DIR__) . '/core/src/Autoload.php';
 Plugin::boot();
 $env    = static fn (string $name): string => (string)getenv($name);
 $host   = $env('HTTP_HOST');
-$closed = static fn (): string => Page::notice('Please open AutoInstall SSL from the menu', 'Your sign-in could not be confirmed, or it has ended. Open AutoInstall SSL from the ISPmanager menu again.', $host);
+$closed = static fn (): string => Page::notice('Please open AutoInstall SSL again', 'Your sign-in could not be confirmed, or it has ended. Reload this page in your browser, or sign in to ISPmanager and open AutoInstall SSL from the menu.', $host);
 
 try {
     parse_str($env('QUERY_STRING'), $query);
@@ -53,7 +53,7 @@ try {
         $length = $env('CONTENT_LENGTH');
         if (($site !== '' && $site !== 'same-origin') || ($origin !== '' && $origin !== 'https://' . $host) || !ctype_digit($length) || (int)$length > MAX_POST
             || !str_starts_with(strtolower($env('CONTENT_TYPE')), 'application/x-www-form-urlencoded')) {
-            echo Page::notice('Nothing was changed', 'This form cannot be accepted. Open the page again and repeat the step.', $host);
+            echo Page::notice('Nothing was changed', 'This form cannot be accepted. Go back and repeat the step.', $host, true);
             exit(0);
         }
         $raw = '';
@@ -90,7 +90,7 @@ try {
         if ($run['status'] !== 'done' || $run['err'] === '') {
             Plugin::log('page of ' . $visitor['user'] . ': no page (' . $run['status'] . ')', 'error');
         }
-        echo Page::notice(Lang::t('Something went wrong'), Lang::t('The page could not be shown.'), $host);
+        echo Page::notice(Lang::t('Something went wrong'), Lang::t('The page could not be shown.'), $host, true);
     }
 } catch (Throwable $e) {
     Plugin::log('page: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(), 'error');

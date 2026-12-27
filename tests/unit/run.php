@@ -259,6 +259,7 @@ $html = Page::html('<script>alert(1)</script>', 'isp.test:1500');
 preg_match("/script-src 'nonce-([0-9a-f]{32})'/", $html, $m);
 check('a script in the content does not get the mark', isset($m[1]) && str_contains($html, '<script>alert(1)</script>') && substr_count($html, $m[1]) === 3);
 check('forms go to this page only', str_contains($html, 'form-action https://isp.test:1500/mancgi/autoinstallssl;'));
+check('a browser names our origin when it sends a form', str_contains($html, "\r\nReferrer-Policy: same-origin\r\n"));
 check('a strange Host header', str_contains(Page::html('', "x\r\nSet-Cookie: a=b"), "form-action 'none'"));
 
 // ---------------------------------------------------------------- a customer's process

@@ -58,9 +58,12 @@ final class Page
         return self::headers($type, "default-src 'none'; sandbox", ['Content-Disposition: attachment; filename="' . $name . '"', 'Content-Length: ' . strlen($body)]) . $body;
     }
 
-    public static function notice(string $title, string $text, string $host): string
+    /** @param bool $back with a link to the plugin's first page: the panel's menu only brings the open tab to the front */
+    public static function notice(string $title, string $text, string $host, bool $back = false): string
     {
-        return self::html('<div class="sp-card"><div class="sp-card__body"><h1 class="sp-title">' . View::e($title) . '</h1><p class="sp-lead">' . View::e($text) . '</p></div></div>', $host);
+        $link = $back ? '<p><a class="sp-btn" href="' . View::e(Plugin::PAGE) . '">' . View::e(Lang::t('Back')) . '</a></p>' : '';
+
+        return self::html('<div class="sp-card"><div class="sp-card__body"><h1 class="sp-title">' . View::e($title) . '</h1><p class="sp-lead">' . View::e($text) . '</p>' . $link . '</div></div>', $host);
     }
 
     private static function policy(string $nonce, string $host): string
@@ -73,8 +76,9 @@ final class Page
     }
 
     /** @param string[] $more */
+    // same-origin, not no-referrer: with that a browser sends "Origin: null" with our own forms, and gate.php refuses them
     private static function headers(string $type, string $policy, array $more = []): string
     {
-        return implode("\r\n", array_merge(['Content-Type: ' . $type, 'Cache-Control: no-store, private', 'Pragma: no-cache', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', 'Content-Security-Policy: ' . $policy], $more)) . "\r\n\r\n";
+        return implode("\r\n", array_merge(['Content-Type: ' . $type, 'Cache-Control: no-store, private', 'Pragma: no-cache', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: same-origin', 'Content-Security-Policy: ' . $policy], $more)) . "\r\n\r\n";
     }
 }
