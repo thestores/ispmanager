@@ -1,5 +1,9 @@
 AutoInstall SSL for ISPmanager
 
+4.0.0-dev.6 (2026-12-28) - fix
+- Replacing a wildcard certificate that also holds the domain itself (Sectigo adds "example.com" to "*.example.com") no longer fails with "Count of single SAN exceeded": the replacement asks for the wildcard alone
+- Shared code 4.1.4
+
 4.0.0-dev.5 (2026-12-27) - AlmaLinux
 - Works with ISPmanager's own PHP on AlmaLinux 9, which comes without the posix extension
 
