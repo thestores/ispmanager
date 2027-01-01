@@ -1,5 +1,15 @@
 AutoInstall SSL for ISPmanager
 
+4.0.0 (2027-01-01) - first release
+- Customers paste a certificate token from TheSSLStore or GoGetSSL in ISPmanager and choose a website; validation, installation and replacement follow by themselves
+- Single-name, multi-domain and wildcard certificates; validation by file, DNS record or approval e-mail
+- Renewal with a new token, replacement with a new key or other names, download, alert e-mails
+- Read-only overview for resellers; overview, settings, branding, log, diagnostics and signed updates for the administrator
+- English and French customer pages
+- New since 4.0.0-dev.7: a DNS record added late now gets its full time before the plugin changes to an approval e-mail (the time counted from the order before)
+- New since 4.0.0-dev.7: the background job also notices a validation record the customer added at another DNS provider
+- New since 4.0.0-dev.7: administrator and user guides
+
 4.0.0-dev.7 (2027-01-01) - fix
 - The administrator's page uses a syntax PHP 8.1 accepts (an arrow function declared "never" needs PHP 8.2)
 

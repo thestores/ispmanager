@@ -1,28 +1,48 @@
-# AutoInstall SSL for ISPmanager
+<p align="center">
+  <img src="assets/autoinstall-ssl-ispmanager.png" alt="AutoInstall SSL for ISPmanager" width="460">
+</p>
 
-Lets the customers of a hosting server turn a certificate token into an installed SSL certificate, inside ISPmanager 6.
-The customer pastes the token and picks a website; validation, issue, installation and replacement follow by themselves.
+<p align="center"><b>Paid SSL certificates in ISPmanager, set up by pasting one token.</b></p>
 
-**Status: in development (4.0.0-dev.2). Not for production servers yet.**
+<p align="center">Works with certificates from</p>
+<p align="center">
+  <a href="https://www.thesslstore.com/"><img src="assets/thesslstore.png" alt="The SSL Store" height="52"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.gogetssl.com/"><img src="assets/gogetssl.png" alt="GoGetSSL" height="52"></a>
+</p>
 
-| Who | What they see |
-| --- | --- |
-| Customer | Their certificates: add a token, follow the order, install, replace, renew |
-| Reseller | A read-only overview of their own customers' certificates |
-| Administrator (root) | Overview of the whole server, settings, log, diagnostics, updates |
-| Further administrators | A read-only overview of the whole server |
+AutoInstall SSL is an ISPmanager plugin for hosting providers who sell SSL certificates through a **TheSSLStore** or
+**GoGetSSL** partner account (or both). The customer pastes a certificate token in ISPmanager and picks the website;
+the plugin creates the key, places the order, proves the domain, installs the certificate and replaces it before it
+expires.
 
-## Requirements
+- **Sell SSL without support work:** no CSR, key or certificate is copied by hand.
+- **Your brand:** your name or logo, colour, support and renewal links on the customer pages.
+- **Safe:** keys never leave the customer's account, and updates are signed.
+- **Runs by itself:** a background job carries every order on, and customers can get an e-mail when something needs them.
 
-- ISPmanager 6 on Linux, root access
-- PHP 8.1 or later on the command line with curl, openssl and mbstring (the system's or one of ISPmanager's own)
+**Latest release:** [download](https://github.com/thestores/ispmanager/releases/latest) ·
+**Requires:** ISPmanager 6 on Linux with an active licence, PHP 8.1 or later
 
-## Install, update, remove
+## Install
 
-    bash scripts/install.sh      # from the unpacked package, as root; the same command updates
-    bash scripts/uninstall.sh    # websites and their certificates keep working
+As root on the server:
 
-Later versions can be installed on the plugin's Updates page (administrator root). Every release is checked against the
-publisher's signature first.
+    mkdir -p /root/autoinstallssl && cd /root/autoinstallssl
+    wget https://github.com/thestores/ispmanager/releases/latest/download/autoinstallssl-ispmanager.tar.gz
+    tar -xzf autoinstallssl-ispmanager.tar.gz
+    bash scripts/install.sh
 
-How it works inside, and how to build and test it: [docs/development.md](docs/development.md).
+Then choose **AutoInstall SSL** in ISPmanager's menu. Later versions are installed on the plugin's **Updates** page.
+
+## Documentation
+
+- [Administrator guide](docs/admin-guide.md): installation, settings, updates, security, troubleshooting
+- [User guide](docs/user-guide.md): for the customer with a token
+- [Release notes](release_notes.txt)
+- [Developer notes](docs/development.md)
+
+## Support
+
+Check *Troubleshooting* in the [administrator guide](docs/admin-guide.md) first. Then write to
+apisupport@thesslstore.com, for TheSSLStore and GoGetSSL partners alike.

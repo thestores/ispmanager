@@ -47,6 +47,9 @@ commit; `tools/build.sh` puts it together with this repository's adapter (`lib/I
 
 ## Release
 
-1. Set `VERSION`, add the entry to `release_notes.txt`, commit.
-2. `node tools/package.js` makes `dist/<version>/autoinstallssl-ispmanager.tar.gz`.
-3. `node tools/release.js <version>` signs it (the release manager's key).
+1. On a branch `release/X.Y.Z`: set `VERSION`, add the entry to `release_notes.txt`, run `tools/qa.sh`, commit, tag `vX.Y.Z`.
+2. `node tools/package.js` makes `dist/X.Y.Z/autoinstallssl-ispmanager.tar.gz` (the same commit always gives the same file).
+3. Put the package on the download server under `ispmanager-unified/X.Y.Z/` and on a GitHub pre-release.
+4. `node tools/release.js X.Y.Z` signs it (the release manager's key) and writes `release.json` and `release.json.sig`.
+5. Put those two files into `ispmanager-unified/`: from then on servers are offered the version. Make the GitHub release
+   the latest one.
