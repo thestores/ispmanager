@@ -24,6 +24,9 @@ expires.
 **Latest release:** [download](https://github.com/thestores/ispmanager/releases/latest) ·
 **Requires:** ISPmanager 6 on Linux with an active licence, PHP 8.1 or later
 
+![The customer's certificate list in ISPmanager](assets/user-certificates.jpg)
+*The customer's page in ISPmanager: every certificate with its state and expiry date.*
+
 ## Install
 
 As root on the server:
